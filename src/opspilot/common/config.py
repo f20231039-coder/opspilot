@@ -58,12 +58,16 @@ class Settings(BaseSettings):
     )
 
     data_dir: Path = Path("data")
-    qdrant_url: str | None = None  # None -> Qdrant embedded mode at qdrant_path (free, no server)
-    qdrant_path: Path = Path("data/qdrant")
+    qdrant_url: str | None = None  # None -> Qdrant embedded mode at qdrant_dir (free, no server)
+    qdrant_path: Path | None = None  # None -> <data_dir>/qdrant, so a different data_dir never touches this index
     models_dir: Path | None = None  # Hugging Face cache for embedding/reranker models; None -> HF default
     crawler: CrawlerSettings = CrawlerSettings()
     models: ModelSettings = ModelSettings()
     retrieval: RetrievalSettings = RetrievalSettings()
+
+    @property
+    def qdrant_dir(self) -> Path:
+        return self.qdrant_path if self.qdrant_path is not None else self.data_dir / "qdrant"
 
     @classmethod
     def settings_customise_sources(

@@ -30,8 +30,8 @@ def point_id(tenant: str, chunk_id: str) -> str:
 def open_client(settings) -> QdrantClient:
     if settings.qdrant_url:
         return QdrantClient(url=settings.qdrant_url)
-    settings.qdrant_path.mkdir(parents=True, exist_ok=True)
-    return QdrantClient(path=str(settings.qdrant_path))
+    settings.qdrant_dir.mkdir(parents=True, exist_ok=True)
+    return QdrantClient(path=str(settings.qdrant_dir))
 
 
 def _ensure(client: QdrantClient, name: str, dim: int) -> None:
@@ -44,13 +44,11 @@ def _ensure(client: QdrantClient, name: str, dim: int) -> None:
     )
 
 
-def payload(chunk: Chunk, doc: Document) -> dict:
+def document_payload(doc: Document) -> dict:
+    """The payload fields that come from a document (and change when its validity does)."""
     return {
-        "chunk": chunk.model_dump(mode="json"),
         "document": doc.model_dump(mode="json"),
-        "tenant": chunk.tenant,
         "doc_id": doc.doc_id,
-        "kind": chunk.kind,
         "doc_kind": str(doc.kind),
         "status": str(doc.status),
         "version": doc.version,
@@ -59,6 +57,11 @@ def payload(chunk: Chunk, doc: Document) -> dict:
         "valid_from_ord": doc.valid_from.toordinal() if doc.valid_from else 0,
         "valid_to_ord": doc.valid_to.toordinal() if doc.valid_to else OPEN_ORDINAL,
     }
+
+
+def payload(chunk: Chunk, doc: Document) -> dict:
+    return {"chunk": chunk.model_dump(mode="json"), "tenant": chunk.tenant, "kind": chunk.kind,
+            **document_payload(doc)}
 
 
 def index_chunks(client: QdrantClient, embedder: Embedder, tenant: str,
@@ -81,6 +84,25 @@ def index_chunks(client: QdrantClient, embedder: Embedder, tenant: str,
                 payload=payload(c, d))
             for (c, d), (dense, sparse) in zip(batch, vectors, strict=True)])
     return len(items)
+
+
+def refresh_validity(client: QdrantClient, tenant: str, documents: dict[str, Document]) -> int:
+    """Rewrite the document fields (validity, status, ...) of already-indexed chunks, without
+    re-embedding: a graph fix must reach search. Returns how many indexed documents were updated."""
+    name = collection_for(tenant)
+    if not client.collection_exists(name):
+        return 0
+    indexed: set[str] = set()
+    offset = None
+    while True:
+        points, offset = client.scroll(name, limit=1024, offset=offset, with_payload=["doc_id"], with_vectors=False)
+        indexed.update(p.payload["doc_id"] for p in points)
+        if offset is None:
+            break
+    for doc_id in sorted(indexed & set(documents)):
+        where = models.Filter(must=[models.FieldCondition(key="doc_id", match=models.MatchValue(value=doc_id))])
+        client.set_payload(name, payload=document_payload(documents[doc_id]), points=where)
+    return len(indexed & set(documents))
 
 
 def delete_tenant(client: QdrantClient, tenant: str) -> None:

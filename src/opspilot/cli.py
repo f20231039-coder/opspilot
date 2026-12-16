@@ -18,7 +18,7 @@ TENANT = typer.Option(..., "--tenant", help="Tenant id from configs/tenants.yaml
 
 def _run(tenant: str, steps: set[str], refresh: bool) -> None:
     try:
-        report = run_ingest(tenant, steps=steps, refresh=refresh)
+        report = run_ingest(tenant, steps=steps, refresh=refresh, refresh_index=True)
     except (UnknownTenant, AdapterUnavailable, StepUnavailable, MissingContact) as e:
         typer.echo(str(e))
         raise typer.Exit(2) from e
@@ -36,6 +36,8 @@ def _run(tenant: str, steps: set[str], refresh: bool) -> None:
         typer.echo(f"  edges {report.edges}, unresolved targets {report.unresolved}")
     if "chunk" in report.steps:
         typer.echo(f"  chunks {report.chunks}")
+    if report.revalidated:
+        typer.echo(f"  index validity refreshed for {report.revalidated} documents")
     if "index" in report.steps:
         typer.echo(f"  indexed {report.indexed}")
 

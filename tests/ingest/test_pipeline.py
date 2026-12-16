@@ -101,6 +101,18 @@ def test_index_step_embeds_chunks_with_graph_validity(tmp_path):
     assert client.count("kb_tenant_a").count == 2
 
 
+def test_graph_step_refreshes_validity_in_an_existing_index(tmp_path, monkeypatch):
+    from helpers import FakeEmbedder
+    from qdrant_client import QdrantClient
+
+    client = QdrantClient(":memory:")
+    run(tmp_path, {"parse", "graph", "chunk", "index"}, embedder=FakeEmbedder(), client=client)
+    monkeypatch.setattr(FakeAdapter, "edges", lambda self, ctx, docs, parsed: [])  # the supersession was wrong
+    report = run(tmp_path, {"graph"}, client=client)
+    points = {p.payload["doc_id"]: p.payload for p in client.scroll("kb_tenant_a", with_payload=True)[0]}
+    assert points["old"]["status"] == "current" and report.revalidated == 2
+
+
 def test_index_before_chunk_explains(tmp_path):
     from helpers import FakeEmbedder
     from qdrant_client import QdrantClient

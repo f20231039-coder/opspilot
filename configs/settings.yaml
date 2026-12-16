@@ -1,6 +1,6 @@
 # Defaults live in src/opspilot/common/config.py; override here or with OPSPILOT_* env vars.
 data_dir: data
-qdrant_path: data/qdrant   # Qdrant embedded mode (free, no server); set qdrant_url to use a server instead
+# qdrant_path defaults to <data_dir>/qdrant (embedded mode, free, no server); set qdrant_url to use a server instead
 models:                    # LangChain init_chat_model ids; pinned in Week 0 (W0.2)
   small: google_genai:gemini-3.5-flash-lite   # pinned 2026-12-16: free tier, ~4.6 s
   strong: google_genai:gemini-3.6-flash       # pinned 2026-12-16: free tier, ~8 s (3.7/3.8 overloaded at the time)

@@ -41,6 +41,7 @@ class IngestReport:
     unresolved: int = 0
     chunks: int = 0
     indexed: int = 0
+    revalidated: int = 0  # indexed documents whose validity the graph step refreshed
 
 
 def _adapters(cfg: TenantConfig, settings: Settings, registry: Mapping) -> list[SourceAdapter]:
@@ -55,8 +56,12 @@ def _adapters(cfg: TenantConfig, settings: Settings, registry: Mapping) -> list[
 
 def run_ingest(tenant: str, *, steps: set[str], refresh: bool = False, settings: Settings | None = None,
                tenants: Mapping[str, TenantConfig] | None = None,
-               adapters: Mapping | None = None, embedder=None, client=None) -> IngestReport:
-    """`embedder` and `client` (Qdrant) are built from settings when the index step needs them."""
+               adapters: Mapping | None = None, embedder=None, client=None,
+               refresh_index: bool = False) -> IngestReport:
+    """`embedder` and `client` (Qdrant) are built from settings when the index step needs them.
+
+    The graph step also refreshes validity in an existing index when a `client` is given or
+    `refresh_index` is set (the CLI does), so a graph fix reaches search without re-embedding."""
     unknown = set(steps) - set(STEP_ORDER)
     if unknown:
         raise ValueError(f"unknown step(s) {sorted(unknown)}; steps are {', '.join(STEP_ORDER)}")
@@ -100,6 +105,8 @@ def run_ingest(tenant: str, *, steps: set[str], refresh: bool = False, settings:
                 graph = VersionGraph.build(docs, edges, calendar, naming=naming)
                 graph.save(store.graph_path)
                 store.save_changes([c for adapter in sources for c in adapter.changes(ctx, docs, parsed)])
+                if client is not None or (refresh_index and "index" not in steps):
+                    report.revalidated = _revalidate(graph, store, settings, client)
                 report.edges = graph.edge_count()
                 report.unresolved = len(graph.unresolved())
             elif step == "chunk":
@@ -110,6 +117,21 @@ def run_ingest(tenant: str, *, steps: set[str], refresh: bool = False, settings:
                 report.indexed = _index(store, settings, embedder, client)
     report.documents = len(docs) if docs is not None else len(store.load_documents())
     return report
+
+
+def _revalidate(graph: VersionGraph, store, settings: Settings, client) -> int:
+    from opspilot.knowledge.qdrant_store import open_client, refresh_validity
+
+    owned = client is None
+    if owned:
+        if not settings.qdrant_url and not settings.qdrant_dir.exists():
+            return 0  # no index yet
+        client = open_client(settings)
+    try:
+        return refresh_validity(client, store.tenant, {d: graph.document(d) for d in graph.doc_ids()})
+    finally:
+        if owned:
+            client.close()
 
 
 def _index(store, settings: Settings, embedder, client) -> int:

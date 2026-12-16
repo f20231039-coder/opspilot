@@ -22,7 +22,7 @@ def test_defaults_use_gemini_primary_and_no_paid_default(tmp_path, monkeypatch):
     assert s.models.max_cost_usd_per_run == 0.05
     assert s.models.timeout_s == 120 and s.models.max_retries == 2  # Gemini free tier is slow at peak
     assert s.qdrant_url is None  # no server needed
-    assert s.qdrant_path == tmp_path.joinpath("data", "qdrant").relative_to(tmp_path)
+    assert s.qdrant_dir == tmp_path.joinpath("data", "qdrant").relative_to(tmp_path)
 
 
 def test_yaml_file_is_read(tmp_path, monkeypatch):
@@ -40,3 +40,10 @@ def test_env_override(monkeypatch):
 def test_min_delay_floor():
     with pytest.raises(ValidationError):
         CrawlerSettings(min_delay_s=1.0)  # spec floor: >= 2 s between requests
+
+
+def test_qdrant_folder_follows_the_data_folder_unless_set(tmp_path):
+    from opspilot.common.config import Settings
+
+    assert Settings(data_dir=tmp_path).qdrant_dir == tmp_path / "qdrant"
+    assert Settings(data_dir=tmp_path, qdrant_path=tmp_path / "elsewhere").qdrant_dir == tmp_path / "elsewhere"

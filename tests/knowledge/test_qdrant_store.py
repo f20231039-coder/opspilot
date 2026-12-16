@@ -93,3 +93,55 @@ def test_bge_m3_encodes_dense_1024_and_sparse():
     embedder = BGEM3Embedder()
     [(dense, sparse)] = embedder.encode(["Full-KYC PPI wallet requirements"])
     assert embedder.dim == len(dense) == 1024 and sparse and all(isinstance(k, int) for k in sparse)
+
+
+def test_refresh_validity_updates_payloads_without_re_embedding():
+    from opspilot.knowledge.qdrant_store import refresh_validity
+
+    client = QdrantClient(":memory:")
+    index_chunks(client, FakeEmbedder(), "tenant_b", B_ITEMS)
+    reopened = OLD.model_copy(update={"valid_to": None, "status": "current"})
+    assert refresh_validity(client, "tenant_b", {"kyc_2016": reopened, "not_indexed": NEW}) == 1
+    points = {p.payload["doc_id"]: p.payload
+              for p in client.scroll(collection_for("tenant_b"), limit=10, with_payload=True)[0]}
+    assert points["kyc_2016"]["status"] == "current" and points["kyc_2016"]["valid_to_ord"] == OPEN_ORDINAL
+    assert points["kyc_2016"]["document"]["status"] == "current"
+    assert points["kyc_2025"]["status"] == "current"  # untouched
+    assert refresh_validity(client, "tenant_x", {"kyc_2016": reopened}) == 0  # no index: nothing to do
+
+
+class CountingEmbedder(FakeEmbedder):
+    def __init__(self):
+        self.encoded = 0
+
+    def encode(self, texts):
+        self.encoded += len(texts)
+        return super().encode(texts)
+
+
+def test_sync_embeds_only_new_or_changed_chunks_and_removes_stale_ones():
+    from opspilot.knowledge.qdrant_store import sync_chunks
+
+    client = QdrantClient(":memory:")
+    first = CountingEmbedder()
+    assert sync_chunks(client, first, "tenant_b", B_ITEMS) == (2, 0, 0)  # (embedded, removed, kept)
+    edited = chunk(NEW, "16", "Full KYC PPI wallets need due diligence (2025, revised).")
+    reopened = OLD.model_copy(update={"valid_to": None, "status": "current"})
+    second = CountingEmbedder()
+    assert sync_chunks(client, second, "tenant_b", [(B_ITEMS[0][0], reopened), (edited, NEW)]) == (1, 0, 1)
+    assert second.encoded == 1
+    third = CountingEmbedder()
+    assert sync_chunks(client, third, "tenant_b", [(edited, NEW)]) == (0, 1, 1) and third.encoded == 0
+    points = {p.payload["doc_id"]: p.payload for p in client.scroll(collection_for("tenant_b"), with_payload=True)[0]}
+    assert set(points) == {"kyc_2025"} and points["kyc_2025"]["chunk"]["text"].endswith("revised).")
+
+
+def test_sync_refreshes_document_fields_of_kept_chunks():
+    from opspilot.knowledge.qdrant_store import sync_chunks
+
+    client = QdrantClient(":memory:")
+    sync_chunks(client, FakeEmbedder(), "tenant_b", B_ITEMS)
+    reopened = OLD.model_copy(update={"valid_to": None, "status": "current"})
+    sync_chunks(client, FakeEmbedder(), "tenant_b", [(B_ITEMS[0][0], reopened), B_ITEMS[1]])
+    points = {p.payload["doc_id"]: p.payload for p in client.scroll(collection_for("tenant_b"), with_payload=True)[0]}
+    assert points["kyc_2016"]["status"] == "current" and points["kyc_2016"]["valid_to_ord"] == OPEN_ORDINAL
