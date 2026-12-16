@@ -98,3 +98,18 @@ def test_release_history_merges_every_checkout(tmp_path):
                           encoding="utf-8")
     assert adapter.calendar(ctx).resolve("1.10.1") == date(2022, 9, 1)
     assert [r.version for r in adapter.releases(ctx)].count("1.10.0") == 1
+
+
+def test_dot_files_are_snippets_not_pages(tmp_path):
+    adapter, ctx = fetched(tmp_path)
+    (ctx.store.raw_dir("pydantic_docs") / "2.x" / "docs" / ".benchmarks_table.md").write_text("| a |\n", encoding="utf-8")
+    assert not any(d.attrs["path"].startswith(".") for d, _ in adapter.documents(ctx) if d.kind != "release_note")
+
+
+def test_curated_page_moves_come_from_sources(tmp_path):
+    adapter, ctx = fetched(tmp_path)
+    adapter.sources["page_moves"] = {"usage/models.md": "concepts/validators.md"}
+    pairs = list(adapter.documents(ctx))
+    edges = adapter.edges(ctx, [d for d, _ in pairs], {d.doc_id: p for d, p in pairs})
+    sup = {e.target_doc: e.source_doc for e in edges if e.type == "supersedes"}
+    assert sup["pyd_1.10_usage_models"] == "pyd_2.x_concepts_validators"

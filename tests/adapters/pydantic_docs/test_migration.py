@@ -67,9 +67,9 @@ def test_prose_without_change_verbs_ignored():
 
 
 def test_symbol_pages_and_edges_target_v1_pages_mentioning_the_symbol():
-    v1 = make_doc(doc_id="pyd_1.10_usage_validators", tenant="tenant_a", version="1.10", refs=[])
-    other = make_doc(doc_id="pyd_1.10_usage_models", tenant="tenant_a", version="1.10", refs=[])
-    v2 = make_doc(doc_id="pyd_2.x_concepts_validators", tenant="tenant_a", version="2.x", refs=[])
+    v1 = make_doc(doc_id="pyd_1.10_usage_validators", tenant="tenant_a", version="1.10", kind="doc_page", refs=[])
+    other = make_doc(doc_id="pyd_1.10_usage_models", tenant="tenant_a", version="1.10", kind="doc_page", refs=[])
+    v2 = make_doc(doc_id="pyd_2.x_concepts_validators", tenant="tenant_a", version="2.x", kind="doc_page", refs=[])
 
     def page(text):
         return ParsedDoc(source_sha256="x", title="t", ok=True, failure_reason=None, used_ocr=False,
@@ -86,3 +86,23 @@ def test_symbol_pages_and_edges_target_v1_pages_mentioning_the_symbol():
     assert all(e.source_doc == GUIDE and e.effective_version == "2.0" and e.method == "official_list"
                and e.confidence == 1.0 and e.tenant == "tenant_a" for e in edges)
     assert not any(e.type == "references" for e in edges)  # behaviour changes make no edges
+
+
+def _page(text, kind="text"):
+    return ParsedDoc(source_sha256="x", title="t", ok=True, failure_reason=None, used_ocr=False,
+                     blocks=build_blocks([(kind, text, None)]))
+
+
+def test_method_renames_only_target_pages_that_call_the_method():
+    calls = make_doc(doc_id="pyd_1.10_usage_exporting_models", tenant="tenant_a", version="1.10", kind="doc_page", refs=[])
+    typed = make_doc(doc_id="pyd_1.10_usage_types", tenant="tenant_a", version="1.10", kind="doc_page", refs=[])
+    pages = symbol_pages([calls, typed], {calls.doc_id: _page("m = Model()\nprint(m.dict(include={'a'}))", "code"),
+                                          typed.doc_id: _page("Fields can be a `dict` or `list`.")}, version="1.10")
+    targets = {e.target_doc for e in changes_to_edges(by_old("dict"), pages)}
+    assert targets == {calls.doc_id}
+
+
+def test_symbol_pages_only_read_docs_pages():
+    notes = make_doc(doc_id="pyd_release_1.10", tenant="tenant_a", version="1.10", kind="release_note", refs=[])
+    pages = symbol_pages([notes], {notes.doc_id: _page("Deprecate `validator`.")}, version="1.10")
+    assert pages == {}

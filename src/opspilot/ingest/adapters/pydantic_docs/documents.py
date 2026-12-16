@@ -35,6 +35,8 @@ def version_documents(checkout: Path, *, tenant: str, label: str, tag: str, web_
     docs_root = checkout / docs_dir
     for path in sorted(docs_root.rglob("*.md")):
         rel = path.relative_to(docs_root).as_posix()
+        if any(part.startswith(".") for part in rel.split("/")):
+            continue  # ".benchmarks_table.md" etc. are snippets included into pages, not pages
         data = path.read_bytes()
         parsed = parse_markdown(data.decode("utf-8", errors="replace"), title_hint=fallback_title(rel))
         url = f"{web_url.rstrip('/')}/blob/{tag}/{docs_dir}/{rel}"

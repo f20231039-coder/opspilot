@@ -11,7 +11,7 @@ Structure used (docs/migration.md):
 import re
 from collections import defaultdict
 
-from opspilot.common.contracts import Document, EdgeMethod, EdgeType
+from opspilot.common.contracts import DocKind, Document, EdgeMethod, EdgeType
 from opspilot.ingest.parse.blocks import Block, ParsedDoc
 from opspilot.knowledge.version_graph.changes import ApiChange
 from opspilot.knowledge.version_graph.raw_edges import RawEdge
@@ -19,6 +19,7 @@ from opspilot.knowledge.version_graph.raw_edges import RawEdge
 MIGRATION_VERSION = "2.0"
 _CODE = re.compile(r"`([^`]+)`")
 _SYMBOL = re.compile(r"^@?[A-Za-z_][\w.]*(\(\))?$")
+_CALL = re.compile(r"\.([A-Za-z_]\w*)\(")  # ".dict(" in prose or code: a method call
 _REPLACED = re.compile(r"`@?([\w.]+)`[^`]*?\bdeprecated\b[^`]*?replaced\s+with\s+\[?`@?([\w.]+)`", re.DOTALL)
 EDGE_FOR = {"renamed": EdgeType.renamed_to, "removed": EdgeType.removed_in, "deprecated": EdgeType.deprecated_in}
 
@@ -90,13 +91,26 @@ def extract_changes(parsed: ParsedDoc, *, doc_id: str, tenant: str,
     return list(found.values())
 
 
+def method_key(name: str) -> str:
+    """The pages_by_symbol key for calls of a method: 'dict' -> 'dict()'."""
+    return f"{name}()"
+
+
+def is_method_change(change: ApiChange) -> bool:
+    """Table rows written as calls ("`dict()`") rename methods, not the `dict` type."""
+    return f"`{change.old_symbol}()`" in change.evidence or f"`.{change.old_symbol}()`" in change.evidence
+
+
 def symbol_pages(docs: list[Document], parsed: dict[str, ParsedDoc], *, version: str) -> dict[str, list[str]]:
-    """API names mentioned in code spans of one version's pages -> the pages mentioning them."""
+    """API names in code spans of one version's docs pages -> the pages naming them;
+    method calls anywhere on the page (".dict(", code included) under method_key(name)."""
     pages: dict[str, set[str]] = defaultdict(set)
     for doc in docs:
-        if doc.version != version or doc.doc_id not in parsed:
+        if doc.version != version or doc.kind is not DocKind.doc_page or doc.doc_id not in parsed:
             continue
         for block in parsed[doc.doc_id].blocks:
+            for name in _CALL.findall(block.text):
+                pages[method_key(name)].add(doc.doc_id)
             if block.kind == "code":
                 continue
             for name in _symbols(block.text):
@@ -111,7 +125,11 @@ def changes_to_edges(changes: list[ApiChange], pages_by_symbol: dict[str, list[s
         edge_type = EDGE_FOR.get(change.change)
         if edge_type is None:
             continue
-        targets = pages_by_symbol.get(change.old_symbol) or pages_by_symbol.get(change.old_symbol.rsplit(".", 1)[-1], [])
+        if is_method_change(change):
+            targets = pages_by_symbol.get(method_key(change.old_symbol), [])
+        else:
+            targets = (pages_by_symbol.get(change.old_symbol)
+                       or pages_by_symbol.get(change.old_symbol.rsplit(".", 1)[-1], []))
         for target in targets:
             edges.setdefault((change.source_doc, target, edge_type), RawEdge(
                 tenant=change.tenant, source_doc=change.source_doc, type=edge_type, target_doc=target,

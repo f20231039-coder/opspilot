@@ -76,10 +76,8 @@ def test_release_edges_deprecations_and_strict_remove_pattern():
     assert not any(v == "1.10.2" for _, v in got)  # a v1.10.x note never targets v1.10 pages
 
 
-def test_dotted_name_fallback_needs_both_parts_on_the_page():
-    v1a = make_doc(doc_id="pyd_1.10_usage_exporting_models", tenant="tenant_a", version="1.10", refs=[])
-    v1b = make_doc(doc_id="pyd_1.10_usage_schema", tenant="tenant_a", version="1.10", refs=[])
+def test_class_owned_names_need_the_full_name():
+    v1 = make_doc(doc_id="pyd_1.10_usage_exporting_models", tenant="tenant_a", version="1.10", refs=[])
     notes = parse_history("## v2.2.0 (2023-08-17)\n\n* Deprecate `Field.include` by @x in [#1](u)\n")
-    pages = {"include": [v1a.doc_id, v1b.doc_id], "Field": [v1a.doc_id]}
-    edges = release_edges(notes, pages, docs=[v1a, v1b])
-    assert [e.target_doc for e in edges] == [v1a.doc_id]
+    assert release_edges(notes, {"include": [v1.doc_id], "Field": [v1.doc_id]}, docs=[v1]) == []
+    assert len(release_edges(notes, {"Field.include": [v1.doc_id]}, docs=[v1])) == 1

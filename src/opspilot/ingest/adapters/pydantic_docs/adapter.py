@@ -19,10 +19,12 @@ from opspilot.ingest.adapters.pydantic_docs.migration import (
     extract_changes,
     symbol_pages,
 )
+from opspilot.ingest.adapters.pydantic_docs.pages import MAJOR_VERSION, load_redirects, page_edges
 from opspilot.ingest.adapters.pydantic_docs.release_notes import (
     Release,
     calendar_from,
     parse_history,
+    release_doc_id,
     release_edges,
     release_note_documents,
     series_start,
@@ -132,8 +134,25 @@ class PydanticDocsAdapter:
         for version in self.sources["versions"]:
             for name, ids in symbol_pages(docs, parsed, version=version["label"]).items():
                 all_pages[name] = sorted({*all_pages.get(name, []), *ids})
-        return [*changes_to_edges(self.changes(ctx, docs, parsed), old_pages),
+        return [*self._page_edges(ctx, docs),
+                *changes_to_edges(self.changes(ctx, docs, parsed), old_pages),
                 *release_edges(self.releases(ctx), all_pages, docs=docs)]
+
+    def _page_edges(self, ctx: FetchContext, docs: list[Document]) -> list[RawEdge]:
+        labels = [v["label"] for v in self.sources["versions"]]
+        latest = self._latest(ctx)
+        if len(labels) < 2 or latest is None:
+            return []
+        pages = (DocKind.doc_page, DocKind.migration_guide)
+        old = [d for d in docs if d.version == labels[0] and d.kind in pages]
+        new = [d for d in docs if d.version == labels[-1] and d.kind in pages]
+        ids = {d.doc_id for d in docs}
+        guide = next((d.doc_id for d in new if d.kind is DocKind.migration_guide), None)
+        removed_by = next((i for i in (release_doc_id(MAJOR_VERSION), guide) if i in ids), None)
+        if removed_by is None:
+            return []
+        moves = {**load_redirects(latest[1] / "mkdocs.yml"), **(self.sources.get("page_moves") or {})}
+        return page_edges(old, new, moves, removed_by=removed_by)
 
     def calendar(self, ctx: FetchContext) -> VersionCalendar:
         releases = self.releases(ctx)

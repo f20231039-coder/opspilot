@@ -41,3 +41,8 @@ pydantic_docs:
   docs_dir: docs
   history_file: HISTORY.md
   migration_page: migration.md
+  # v1 pages whose v2 home the docs' own mkdocs redirect_maps does not list (curated from the v2 nav)
+  page_moves:
+    usage/exporting_models.md: concepts/serialization.md
+    usage/schema.md: concepts/json_schema.md
+    usage/settings.md: concepts/pydantic_settings.md

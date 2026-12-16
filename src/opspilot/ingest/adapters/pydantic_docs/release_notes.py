@@ -132,19 +132,17 @@ def _page_major(doc: Document) -> int | None:
 
 
 def _targets(name: str, pages_by_symbol: dict[str, list[str]]) -> list[str]:
-    """Pages naming `name`. A dotted name not written out in full falls back to its last part;
-    when the qualifier is a class ("Field.include"), the page must name the class too, since a
-    bare attribute name ("include") is common."""
+    """Pages naming `name`. A module path ("pydantic.v1.parse_raw_as") falls back to its last
+    part; a class attribute ("Field.include") does not, since its bare name ("include") is a
+    common word and a parameter of other APIs."""
     if name in pages_by_symbol:
         return pages_by_symbol[name]
     if "." not in name:
         return []
     qualifier, last = name.rsplit(".", 1)
-    pages = set(pages_by_symbol.get(last, []))
-    owner = qualifier.rsplit(".", 1)[-1]
-    if owner[:1].isupper():
-        pages &= set(pages_by_symbol.get(owner, []))
-    return sorted(pages)
+    if qualifier.rsplit(".", 1)[-1][:1].isupper():
+        return []
+    return pages_by_symbol.get(last, [])
 
 
 def release_edges(releases: list[Release], pages_by_symbol: dict[str, list[str]], *,
