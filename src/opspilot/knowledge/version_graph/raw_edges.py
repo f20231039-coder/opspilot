@@ -4,7 +4,7 @@ from datetime import date
 
 from pydantic import BaseModel, model_validator
 
-from opspilot.common.models import EdgeMethod, EdgeType
+from opspilot.common.contracts import EdgeMethod, EdgeType
 
 
 class RawEdge(BaseModel):
@@ -16,6 +16,7 @@ class RawEdge(BaseModel):
     target_title: str | None = None
     target_para: str | None = None
     effective_date: date | None
+    effective_version: str | None = None  # e.g. "2.0" when a change is tied to a release
     observed_date: date | None = None  # when we saw it, for lists without a per-row date
     evidence_text: str
     method: EdgeMethod

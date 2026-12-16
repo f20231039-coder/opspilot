@@ -9,7 +9,7 @@ T2 = datetime(2026, 12, 10, tzinfo=UTC)
 def rec(url="u", sha="a", fetched_at=T1) -> FetchRecord:
     return FetchRecord(url=url, final_url=url, fetched_at=fetched_at, sha256=sha,
                        content_type="application/pdf", local_path=f"data/raw/RBI/{sha}.pdf",
-                       issuer="RBI", source_page="p", provenance="official", http_status=200,
+                       tenant="tenant_b", adapter="rbi_slice", source_page="p", provenance="official", http_status=200,
                        title="t")
 
 

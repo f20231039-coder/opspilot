@@ -1,14 +1,14 @@
 from datetime import date
 
-from helpers import FIXTURES, make_meta
+from helpers import FIXTURES, make_doc
 
 from opspilot.ingest.adapters.rbi_slice.text_edges import text_edges
 from opspilot.ingest.parse.blocks import ParsedDoc, number_blocks
 from opspilot.ingest.parse.html_parser import parse_rbi_html
 
 FIX = FIXTURES / "rbi"
-C101 = make_meta(doc_id="rbi_2025-26_101", issue_date=date(2025, 11, 28),
-                 ref_numbers=["RBI/2025-26/101", "CO.DPSS.POLC.No.S-955/02-30-010/2025-26"])
+C101 = make_doc(doc_id="rbi_2025-26_101", issue_date=date(2025, 11, 28),
+                 refs=["RBI/2025-26/101", "CO.DPSS.POLC.No.S-955/02-30-010/2025-26"])
 
 
 def doc(*paras):

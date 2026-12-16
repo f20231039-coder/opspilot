@@ -4,8 +4,8 @@ import re
 from collections import defaultdict
 from datetime import UTC, date, datetime
 
+from opspilot.common.contracts import DocKind, Document
 from opspilot.common.ids import dept_doc_id, npci_doc_id, rbi_doc_id
-from opspilot.common.models import DocMeta, DocType, Issuer
 from opspilot.ingest.adapters.rbi_slice.ref_number import (
     RefNumber,
     extract_ref_numbers,
@@ -23,6 +23,8 @@ _DATE_RE = re.compile(
 _UPDATED_RE = re.compile(r"Updated as on ([A-Z][a-z]+\.? \d{1,2}, \d{4}|\d{2}-\d{2}-\d{4})")
 _SALUTATION = re.compile(r"^(Madam|Dear Sir|Sir)\b")
 HEADER_BLOCKS = 6
+SOURCE = "RBI"
+TENANT = "tenant_b"  # wired from tenants.yaml when the adapter is built (Phase F, F7)
 
 
 def parse_date(text: str) -> date | None:
@@ -36,22 +38,26 @@ def parse_date(text: str) -> date | None:
     return None
 
 
-def classify(title: str, refs: list[RefNumber], issuer: Issuer | str) -> DocType:
+def classify(title: str) -> DocKind:
     t = title.lower()
-    if str(issuer) == "NPCI":
-        npci = next((r for r in refs if r.kind == "npci_oc"), None)
-        if "addendum" in t or (npci and parse_npci_oc(npci.normalized)[1]):
-            return DocType.npci_addendum
-        return DocType.npci_oc
     if "frequently asked" in t or re.search(r"\bfaqs?\b", t):
-        return DocType.faq
+        return DocKind.faq
     if "withdrawal of circulars" in t or "circulars withdrawn" in t:
-        return DocType.withdrawal_list
+        return DocKind.notice_list
     if t.startswith("amendment") or "amendment to" in t or "amendments to" in t:
-        return DocType.amendment
+        return DocKind.amendment
     if "master direction" in t:
-        return DocType.master_direction
-    return DocType.circular
+        return DocKind.regulation
+    return DocKind.circular
+
+
+def _attrs(department: str | None, addressees: list[str]) -> dict[str, str]:
+    attrs = {}
+    if department:
+        attrs["department"] = department
+    if addressees:
+        attrs["addressees"] = "; ".join(addressees)
+    return attrs
 
 
 def _doc_id(refs: list[RefNumber], sha: str) -> str:
@@ -75,7 +81,7 @@ def _department(refs: list[RefNumber]) -> str | None:
     return m.group(1) if m else None
 
 
-def extract_metadata(parsed: ParsedDoc, rec: FetchRecord, topics: list[str]) -> DocMeta:
+def extract_metadata(parsed: ParsedDoc, rec: FetchRecord, topics: list[str]) -> Document:
     head = parsed.blocks[:HEADER_BLOCKS]
     head_text = "\n".join(b.text for b in head)
     refs = extract_ref_numbers(head_text) or extract_ref_numbers(rec.title)
@@ -98,37 +104,41 @@ def extract_metadata(parsed: ParsedDoc, rec: FetchRecord, topics: list[str]) -> 
             version_date = parse_date(m.group(1))
             break
 
-    return DocMeta(
+    kind = classify(rec.title or subject)
+    return Document(
         doc_id=_doc_id(refs, rec.sha256),
-        issuer=rec.issuer,
-        doc_type=classify(rec.title or subject, refs, rec.issuer),
-        ref_numbers=[r.normalized for r in refs],
+        tenant=rec.tenant,
+        source=SOURCE,
+        kind=kind,
+        title=subject,
+        version=version_date.isoformat() if version_date else None,
+        refs=[r.normalized for r in refs],
         issue_date=parse_date(head_text),
-        department=_department(refs),
-        addressees=addressees,
-        subject=subject,
         language=language,
         source_url=rec.url,
         fetched_at=rec.fetched_at,
         sha256=rec.sha256,
-        provenance=rec.provenance,
+        provenance="official",
         topics=topics,
-        version_date=version_date,
+        content_bearing=kind is not DocKind.notice_list,
+        attrs=_attrs(_department(refs), addressees),
     )
 
 
-def metadata_only(listing: Listing) -> DocMeta:
+def metadata_only(listing: Listing) -> Document:
     """Metadata node for a document whose text is not public (never invent its contents)."""
     refs = extract_ref_numbers(listing.ref_hint or "") or extract_ref_numbers(listing.title)
-    return DocMeta(
+    kind = classify(listing.title)
+    return Document(
         doc_id=_doc_id(refs, re.sub(r"\W", "", listing.title.lower())[:12].ljust(12, "0")),
-        issuer=listing.issuer,
-        doc_type=classify(listing.title, refs, listing.issuer),
-        ref_numbers=[r.normalized for r in refs],
+        tenant=TENANT,
+        source=SOURCE,
+        kind=kind,
+        title=listing.title,
+        version=None,
+        refs=[r.normalized for r in refs],
         issue_date=listing.listed_date,
-        department=None,
-        addressees=[],
-        subject=listing.title,
+        content_bearing=kind is not DocKind.notice_list,
         language="en",
         source_url=listing.url or listing.source_page,
         fetched_at=None,
@@ -138,10 +148,10 @@ def metadata_only(listing: Listing) -> DocMeta:
     )
 
 
-def version_date_of(meta: DocMeta) -> date:
-    if meta.version_date:
-        return meta.version_date
-    m = _UPDATED_RE.search(meta.subject)
+def version_date_of(meta: Document) -> date:
+    if meta.version:
+        return date.fromisoformat(meta.version)
+    m = _UPDATED_RE.search(meta.title)
     if m and (d := parse_date(m.group(1))):
         return d
     if meta.fetched_at:
@@ -149,21 +159,21 @@ def version_date_of(meta: DocMeta) -> date:
     return meta.issue_date or date.min
 
 
-def dedupe(metas: list[DocMeta]) -> list[DocMeta]:
+def dedupe(metas: list[Document]) -> list[Document]:
     """One entry per document version; older versions get @<version date> ids.
 
     Copies of the same version (same version date, different bytes, e.g. a live page fetched
     earlier and RBI's archive page fetched later) collapse to the most recently fetched copy,
     so every resulting doc_id is unique.
     """
-    groups: dict[str, list[DocMeta]] = defaultdict(list)
+    groups: dict[str, list[Document]] = defaultdict(list)
     for meta in metas:
         group = groups[meta.doc_id]
         if not any(m.sha256 == meta.sha256 for m in group):
             group.append(meta)
-    result: list[DocMeta] = []
+    result: list[Document] = []
     for doc_id, group in groups.items():
-        by_version: dict[date, DocMeta] = {}
+        by_version: dict[date, Document] = {}
         for m in group:
             key = version_date_of(m)
             kept = by_version.get(key)
@@ -176,5 +186,5 @@ def dedupe(metas: list[DocMeta]) -> list[DocMeta]:
     return result
 
 
-def _fetched(meta: DocMeta) -> datetime:
+def _fetched(meta: Document) -> datetime:
     return meta.fetched_at or datetime.min.replace(tzinfo=UTC)

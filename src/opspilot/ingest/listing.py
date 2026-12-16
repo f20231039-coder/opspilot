@@ -3,14 +3,11 @@
 from dataclasses import dataclass, field
 from datetime import date
 
-from opspilot.common.models import Issuer
-
 
 @dataclass(frozen=True)
 class Listing:
-    url: str | None  # None for non-public NPCI circulars
+    url: str | None  # None for documents whose text is not public
     title: str
-    issuer: Issuer
     listed_date: date | None
     source_page: str
     ref_hint: str | None = None

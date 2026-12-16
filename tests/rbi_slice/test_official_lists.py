@@ -1,6 +1,6 @@
 from datetime import date
 
-from helpers import FIXTURES, make_meta
+from helpers import FIXTURES, make_doc
 
 from opspilot.ingest.adapters.rbi_slice.official_lists import (
     modification_annex_edges,
@@ -18,8 +18,8 @@ def html(name):
     return (FIX / name).read_text(encoding="utf-8")
 
 
-PA = make_meta(doc_id="rbi_dpss_2025-26_141", doc_type="master_direction",
-               issue_date=date(2025, 9, 15), ref_numbers=["RBI/DPSS/2025-26/141"])
+PA = make_doc(doc_id="rbi_dpss_2025-26_141", kind="regulation",
+               issue_date=date(2025, 9, 15), refs=["RBI/DPSS/2025-26/141"])
 
 
 def test_page_id():
@@ -45,7 +45,7 @@ def test_pa_repeal_section_edges():
 
 
 def test_circular_without_repeal_section_has_no_edges():
-    assert repeal_section_edges(html("circ_13170.html"), make_meta(doc_id="rbi_2025-26_100")) == []
+    assert repeal_section_edges(html("circ_13170.html"), make_doc(doc_id="rbi_2025-26_100")) == []
 
 
 def test_withdrawn_dor_consolidation_rows():
@@ -65,7 +65,7 @@ def test_withdrawn_dor_rows_on_or_after_consolidation_have_observed_date_only():
 
 
 def test_modification_annex_101():
-    src = make_meta(doc_id="rbi_2025-26_101", issue_date=date(2025, 11, 28))
+    src = make_doc(doc_id="rbi_2025-26_101", issue_date=date(2025, 11, 28))
     parsed = parse_rbi_html(html("circ_13171.html"), source_sha256="x")
     edges = modification_annex_edges(parsed, src)
     ppi = [e for e in edges if e.target_title and "Prepaid Payment Instruments" in e.target_title]

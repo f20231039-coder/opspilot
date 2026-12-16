@@ -1,14 +1,14 @@
 from datetime import date
 
-from helpers import FIXTURES, make_meta
+from helpers import FIXTURES, make_doc
 
 from opspilot.ingest.chunk.paragraph_chunker import chunk_document
 from opspilot.ingest.parse.blocks import ParsedDoc, number_blocks
 from opspilot.ingest.parse.html_parser import parse_rbi_html
 
 FIX = FIXTURES / "rbi"
-PA = make_meta(doc_id="rbi_dpss_2025-26_141", issue_date=date(2025, 9, 15),
-               subject="Master Direction on Regulation of Payment Aggregator (PA)")
+PA = make_doc(doc_id="rbi_dpss_2025-26_141", issue_date=date(2025, 9, 15),
+               title="Master Direction on Regulation of Payment Aggregator (PA)")
 
 
 def pa_chunks():
@@ -22,14 +22,14 @@ def doc(items):
 
 
 def test_header_and_para_id():
-    c = next(c for c in pa_chunks() if c.para_id == "19")
+    c = next(c for c in pa_chunks() if c.anchor == "19")
     assert c.header == "[RBI | Master Direction on Regulation of Payment Aggregator (PA) | ¶19 | 2025-09-15]"
     assert c.text.startswith("19. The following circulars are hereby repealed")
-    assert c.doc_id == "rbi_dpss_2025-26_141" and c.kind == "para"
+    assert c.doc_id == "rbi_dpss_2025-26_141" and c.kind == "text"
 
 
 def test_sub_items_are_their_own_chunks_with_ids():
-    ids = [c.para_id for c in pa_chunks()]
+    ids = [c.anchor for c in pa_chunks()]
     assert "19(a)" in ids and "7(a)(i)" in ids
 
 
@@ -44,15 +44,15 @@ def test_preamble_is_one_chunk_without_para_id():
     chunks = chunk_document(PA, doc([("para", "RBI/DPSS/2025-26/141", None),
                                      ("para", "September 15, 2025", None),
                                      ("para", "1. These Directions shall be called ...", None)]))
-    assert chunks[0].para_id is None and "September 15, 2025" in chunks[0].text
-    assert chunks[1].para_id == "1"
+    assert chunks[0].anchor is None and "September 15, 2025" in chunks[0].text
+    assert chunks[1].anchor == "1"
 
 
 def test_tables_are_separate_chunks():
     chunks = chunk_document(PA, doc([("para", "2. See the table.", None),
                                      ("table", "| a | b |\n| --- | --- |\n| 1 | 2 |", None)]))
-    assert [c.kind for c in chunks] == ["para", "table"]
-    assert chunks[1].para_id == "2"  # a table belongs to the paragraph it follows
+    assert [c.kind for c in chunks] == ["text", "table"]
+    assert chunks[1].anchor == "2"  # a table belongs to the paragraph it follows
 
 
 def test_long_paragraph_splits_at_sentences():

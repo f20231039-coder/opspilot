@@ -7,8 +7,6 @@ from typing import Literal
 import polars as pl
 from pydantic import BaseModel
 
-from opspilot.common.models import Issuer
-
 
 class FetchRecord(BaseModel):
     url: str
@@ -17,7 +15,8 @@ class FetchRecord(BaseModel):
     sha256: str
     content_type: str
     local_path: str
-    issuer: Issuer
+    tenant: str
+    adapter: str
     source_page: str
     provenance: Literal["official", "wayback"]
     http_status: int

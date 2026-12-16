@@ -45,13 +45,13 @@ def test_pipeline_on_fixtures(data_dir):
         assert result.exit_code == 0, (cmd, result.output)
 
     stats = json.loads((data_dir / "stats.json").read_text())
-    assert stats["docs_by_issuer"]["RBI"] > 0
+    assert stats["docs_by_source"]["RBI"] > 0
     assert stats["missing_must_have"] == []
     metas = load_metas(data_dir=data_dir)
     by_id = {m.doc_id: m for m in metas}
     assert {"rbi_2025-26_100", "rbi_2025-26_101", "rbi_dpss_2025-26_141",
             "rbi_dpss_2025-26_141@2025-09-15"} <= set(by_id)  # review I-1: archive is the older one
-    assert "November 11, 2026" in by_id["rbi_dpss_2025-26_141"].subject
+    assert "November 11, 2026" in by_id["rbi_dpss_2025-26_141"].title
     assert len(by_id) == len(metas)  # review I-2: ids unique
     failed = {f["url"] for f in stats["parse_failures"]}
     for m in metas:

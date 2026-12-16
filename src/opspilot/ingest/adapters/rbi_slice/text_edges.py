@@ -2,7 +2,7 @@
 
 import re
 
-from opspilot.common.models import DocMeta, EdgeMethod, EdgeType
+from opspilot.common.contracts import Document, EdgeMethod, EdgeType
 from opspilot.ingest.adapters.rbi_slice.ref_number import extract_ref_numbers
 from opspilot.ingest.parse.blocks import ParsedDoc
 from opspilot.knowledge.version_graph.raw_edges import RawEdge
@@ -18,8 +18,8 @@ _SENTENCE = re.compile(r"(?<=[.;:])\s+(?=[A-Z(\d])")
 _STRENGTH = {EdgeType.references: 0}  # any action edge outranks a plain reference
 
 
-def text_edges(parsed: ParsedDoc, source: DocMeta) -> list[RawEdge]:
-    own = {r.replace(" ", "").lower() for r in source.ref_numbers}
+def text_edges(parsed: ParsedDoc, source: Document) -> list[RawEdge]:
+    own = {r.replace(" ", "").lower() for r in source.refs}
     best: dict[str, RawEdge] = {}
     for block in parsed.blocks:
         for sentence in _SENTENCE.split(block.text):

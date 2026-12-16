@@ -1,13 +1,13 @@
 from datetime import date
 
-from helpers import make_meta
+from helpers import make_doc
 
 from opspilot.knowledge.version_graph.raw_edges import RawEdge
 from opspilot.knowledge.version_graph.store import AmendmentGraph
 
 D = date(2025, 11, 28)
-OLD = make_meta(doc_id="old", issue_date=date(2016, 2, 25), ref_numbers=["RBI/2015-16/1"])
-NEW = make_meta(doc_id="new", issue_date=D, ref_numbers=["RBI/2025-26/101"])
+OLD = make_doc(doc_id="old", issue_date=date(2016, 2, 25), refs=["RBI/2015-16/1"])
+NEW = make_doc(doc_id="new", issue_date=D, refs=["RBI/2025-26/101"])
 
 
 def build(**kw):
@@ -39,7 +39,7 @@ def test_withdrawn_unknown_date_valid_until_observed():
 
 
 def test_earliest_closing_edge_wins():
-    g = AmendmentGraph.build([OLD, NEW, make_meta(doc_id="later", issue_date=date(2026, 3, 1))], [
+    g = AmendmentGraph.build([OLD, NEW, make_doc(doc_id="later", issue_date=date(2026, 3, 1))], [
         RawEdge(source_doc="later", type="withdraws", target_ref="RBI/2015-16/1", effective_date=date(2026, 3, 1),
                 evidence_text="x", method="official_list", confidence=1.0),
         RawEdge(source_doc="new", type="repeals", target_ref="RBI/2015-16/1", effective_date=D,

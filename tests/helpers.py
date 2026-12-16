@@ -1,30 +1,31 @@
 from datetime import date
 from pathlib import Path
 
-from opspilot.common.models import DocMeta
+from opspilot.common.contracts import Document
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
-def make_meta(**overrides) -> DocMeta:
+def make_doc(**overrides) -> Document:
     base = {
         "doc_id": "rbi_2025-26_101",
-        "issuer": "RBI",
-        "doc_type": "circular",
-        "ref_numbers": ["RBI/2025-26/101"],
+        "tenant": "tenant_b",
+        "source": "RBI",
+        "kind": "circular",
+        "title": "Compliance with KYC norms",
+        "version": None,
+        "refs": ["RBI/2025-26/101"],
         "issue_date": date(2025, 11, 28),
-        "department": "DPSS",
-        "addressees": ["All PPI issuers"],
-        "subject": "Compliance with KYC norms",
         "language": "en",
         "source_url": "https://www.rbi.org.in/x",
         "fetched_at": None,
         "sha256": "x",
         "provenance": "official",
         "topics": ["kyc"],
+        "attrs": {"department": "DPSS", "addressees": "All PPI issuers"},
     }
     base.update(overrides)
-    return DocMeta(**base)
+    return Document(**base)
 
 
 class FakeEmbedder:

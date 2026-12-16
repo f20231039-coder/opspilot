@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from opspilot.common.models import Language
+from opspilot.common.contracts import Language
 
 BlockKind = Literal["heading", "para", "table", "list_item"]
 

@@ -1,21 +1,21 @@
 from datetime import date
 
-from helpers import make_meta
+from helpers import make_doc
 
 from opspilot.knowledge.version_graph.raw_edges import RawEdge
 from opspilot.knowledge.version_graph.store import AmendmentGraph
 from opspilot.knowledge.version_graph.versions import version_edges
 
 D = date(2025, 11, 28)
-KYC = make_meta(doc_id="rbi_dbr_2015-16_18", issue_date=date(2016, 2, 25), doc_type="master_direction",
-                ref_numbers=["RBI/DBR/2015-16/18", "DBR.AML.BC.No.81/14.01.001/2015-16"],
-                subject="Master Direction - Know Your Customer (KYC) Direction, 2016",
+KYC = make_doc(doc_id="rbi_dbr_2015-16_18", issue_date=date(2016, 2, 25), kind="regulation",
+                refs=["RBI/DBR/2015-16/18", "DBR.AML.BC.No.81/14.01.001/2015-16"],
+                title="Master Direction - Know Your Customer (KYC) Direction, 2016",
                 source_url="https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=11566")
-C100 = make_meta(doc_id="rbi_2025-26_100", issue_date=D, doc_type="withdrawal_list",
-                 ref_numbers=["RBI/2025-26/100"], source_url="https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=13170&Mode=0")
-PPI = make_meta(doc_id="rbi_dpss_2021-22_82", issue_date=date(2021, 8, 27), doc_type="master_direction",
-                ref_numbers=["RBI/DPSS/2021-22/82"],
-                subject="Master Directions on Prepaid Payment Instruments (PPIs) (Updated as on September 30, 2026)")
+C100 = make_doc(doc_id="rbi_2025-26_100", issue_date=D, kind="notice_list", content_bearing=False,
+                 refs=["RBI/2025-26/100"], source_url="https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=13170&Mode=0")
+PPI = make_doc(doc_id="rbi_dpss_2021-22_82", issue_date=date(2021, 8, 27), kind="regulation",
+                refs=["RBI/DPSS/2021-22/82"],
+                title="Master Directions on Prepaid Payment Instruments (PPIs) (Updated as on September 30, 2026)")
 
 
 def edge(**kw):
@@ -61,10 +61,10 @@ def test_self_edges_are_ignored():
 
 
 def test_version_chain():
-    old = make_meta(doc_id="x@2025-09-15", sha256="1", issue_date=date(2025, 9, 15),
-                    subject="Master Direction on PA (Updated as on Sep 15, 2025)")
-    new = make_meta(doc_id="x", sha256="2", issue_date=date(2025, 9, 15),
-                    subject="Master Direction on PA (Updated as on November 11, 2026)")
+    old = make_doc(doc_id="x@2025-09-15", sha256="1", issue_date=date(2025, 9, 15),
+                    title="Master Direction on PA (Updated as on Sep 15, 2025)")
+    new = make_doc(doc_id="x", sha256="2", issue_date=date(2025, 9, 15),
+                    title="Master Direction on PA (Updated as on November 11, 2026)")
     g = AmendmentGraph.build([old, new], version_edges([old, new]))
     assert g.validity("x@2025-09-15") == (date(2025, 9, 15), date(2026, 11, 11), "superseded")
     assert g.validity("x") == (date(2026, 11, 11), None, "current")
@@ -73,12 +73,12 @@ def test_version_chain():
 
 
 def test_replacements_follow_chain():
-    a = make_meta(doc_id="a", issue_date=date(2010, 1, 1))
-    b = make_meta(doc_id="b", issue_date=date(2015, 1, 1), ref_numbers=["RBI/2014-15/2"])
-    c = make_meta(doc_id="c", issue_date=date(2020, 1, 1), ref_numbers=["RBI/2019-20/3"])
+    a = make_doc(doc_id="a", issue_date=date(2010, 1, 1))
+    b = make_doc(doc_id="b", issue_date=date(2015, 1, 1), refs=["RBI/2014-15/2"])
+    c = make_doc(doc_id="c", issue_date=date(2020, 1, 1), refs=["RBI/2019-20/3"])
     raw = [edge(source_doc="b", type="repeals", target_title="a-title", effective_date=date(2015, 1, 1)),
            edge(source_doc="c", type="repeals", target_ref="RBI/2014-15/2", effective_date=date(2020, 1, 1))]
-    a = a.model_copy(update={"subject": "a-title"})
+    a = a.model_copy(update={"title": "a-title"})
     g = AmendmentGraph.build([a, b, c], raw)
     assert g.replacements("a", date(2016, 1, 1)) == ["b"]
     assert g.replacements("a", date(2021, 1, 1)) == ["c"]

@@ -1,11 +1,11 @@
-from helpers import make_meta
+from helpers import make_doc
 
 from opspilot.ingest.corpus import load_metas, load_parsed, save_metas, save_parsed
 from opspilot.ingest.parse.blocks import Block, ParsedDoc
 
 
 def test_metas_round_trip(tmp_path):
-    metas = [make_meta(), make_meta(doc_id="rbi_2025-26_100", topics=[])]
+    metas = [make_doc(), make_doc(doc_id="rbi_2025-26_100", topics=[])]
     save_metas(metas, data_dir=tmp_path)
     assert load_metas(data_dir=tmp_path) == metas
 

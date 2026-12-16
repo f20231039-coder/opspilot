@@ -98,11 +98,11 @@ def stats() -> None:
     metas = load_metas(data_dir=data)
     failures_path = data / "parse_failures.json"
     failures = json.loads(failures_path.read_text(encoding="utf-8")) if failures_path.exists() else []
-    refs = {r for m in metas for r in m.ref_numbers}
+    refs = {r for m in metas for r in m.refs}
     result = {
         "documents": len(metas),
-        "docs_by_issuer": Counter(str(m.issuer) for m in metas),
-        "docs_by_type": Counter(str(m.doc_type) for m in metas),
+        "docs_by_source": Counter(m.source for m in metas),
+        "docs_by_kind": Counter(str(m.kind) for m in metas),
         "docs_by_topic": Counter(t for m in metas for t in m.topics),
         "older_versions": sum("@" in m.doc_id for m in metas),
         "metadata_only": sum(m.provenance == "metadata_only" for m in metas),

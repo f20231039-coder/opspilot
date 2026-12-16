@@ -1,7 +1,7 @@
 from datetime import date
 
 import pytest
-from helpers import FakeEmbedder, make_meta
+from helpers import FakeEmbedder, make_doc
 from qdrant_client import QdrantClient
 
 # Written ahead of the code: skipped until the Week 2 index is implemented.
@@ -9,19 +9,20 @@ pytest.importorskip("opspilot.knowledge.retriever", reason="hybrid index not imp
 from opspilot.knowledge.qdrant_store import index_chunks
 from opspilot.knowledge.retriever import Filters, HybridRetriever
 
-from opspilot.common.models import Chunk
+from opspilot.common.contracts import Chunk
 
-OLD = make_meta(doc_id="kyc_2016", issue_date=date(2016, 2, 25), valid_from=date(2016, 2, 25),
+OLD = make_doc(doc_id="kyc_2016", issue_date=date(2016, 2, 25), valid_from=date(2016, 2, 25),
                 valid_to=date(2025, 11, 28), status="superseded", topics=["kyc"])
-NEW = make_meta(doc_id="kyc_2025", issue_date=date(2025, 11, 28), valid_from=date(2025, 11, 28),
+NEW = make_doc(doc_id="kyc_2025", issue_date=date(2025, 11, 28), valid_from=date(2025, 11, 28),
                 valid_to=None, topics=["kyc"])
-OC = make_meta(doc_id="npci_upi_oc_197", issuer="NPCI", doc_type="npci_oc", issue_date=date(2024, 1, 1),
+OC = make_doc(doc_id="npci_upi_oc_197", source="NPCI", kind="circular", issue_date=date(2024, 1, 1),
                valid_from=date(2024, 1, 1), topics=["upi"])
 
 
 def chunk(meta, para, text):
-    return Chunk(chunk_id=f"{meta.doc_id}#{para}", doc_id=meta.doc_id, para_id=para, kind="para",
-                 text=text, header=f"[{meta.issuer} | x | ¶{para} | {meta.issue_date}]", page=None,
+    return Chunk(chunk_id=f"{meta.doc_id}#{para}", doc_id=meta.doc_id, tenant=meta.tenant,
+                 section_path=[], anchor=para, kind="text",
+                 text=text, header=f"[{meta.source} | x | ¶{para} | {meta.issue_date}]", page=None,
                  language="en")
 
 

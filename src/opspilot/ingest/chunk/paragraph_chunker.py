@@ -3,7 +3,7 @@
 import re
 from dataclasses import dataclass, field
 
-from opspilot.common.models import Chunk, DocMeta
+from opspilot.common.contracts import Chunk, Document
 from opspilot.ingest.parse.blocks import Block, ParsedDoc
 
 _SENTENCE_END = re.compile(r"(?<=[.;])\s+")
@@ -16,10 +16,10 @@ class _Group:
     blocks: list[Block] = field(default_factory=list)
 
 
-def _header(meta: DocMeta, para_id: str | None) -> str:
+def _header(meta: Document, para_id: str | None) -> str:
     when = meta.issue_date.isoformat() if meta.issue_date else "undated"
     para = f"¶{para_id}" if para_id else "preamble"
-    return f"[{meta.issuer} | {meta.subject} | {para} | {when}]"
+    return f"[{meta.source} | {meta.title} | {para} | {when}]"
 
 
 def _split(text: str, max_chars: int) -> list[str]:
@@ -58,7 +58,7 @@ def _groups(blocks: list[Block]) -> list[_Group]:
     return groups
 
 
-def chunk_document(meta: DocMeta, parsed: ParsedDoc, *, max_chars: int = 2400) -> list[Chunk]:
+def chunk_document(meta: Document, parsed: ParsedDoc, *, max_chars: int = 2400) -> list[Chunk]:
     chunks: list[Chunk] = []
     used: set[str] = set()
     for group in _groups(parsed.blocks):
@@ -75,8 +75,8 @@ def chunk_document(meta: DocMeta, parsed: ParsedDoc, *, max_chars: int = 2400) -
         for i, piece in enumerate(pieces, start=1):
             chunks.append(Chunk(
                 chunk_id=chunk_id if len(pieces) == 1 else f"{chunk_id}~{i}",
-                doc_id=meta.doc_id, para_id=group.para_id,
-                kind="table" if group.kind == "table" else "para",
+                doc_id=meta.doc_id, tenant=meta.tenant, section_path=[], anchor=group.para_id,
+                kind="table" if group.kind == "table" else "text",
                 text=piece, header=_header(meta, group.para_id),
                 page=group.blocks[0].page, language=group.blocks[0].language,
             ))

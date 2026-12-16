@@ -9,8 +9,8 @@ from pathlib import Path
 
 import networkx as nx
 
+from opspilot.common.contracts import DocKind, Document, Edge, EdgeType, Status
 from opspilot.common.ids import dept_doc_id, rbi_doc_id
-from opspilot.common.models import DocMeta, DocType, Edge, EdgeType, Issuer, Status
 from opspilot.ingest.adapters.rbi_slice.official_lists import page_id
 from opspilot.knowledge.version_graph.raw_edges import RawEdge
 
@@ -35,20 +35,20 @@ class _Index:
     by_title: dict[str, str]
 
     @classmethod
-    def of(cls, metas: list[DocMeta]) -> "_Index":
+    def of(cls, metas: list[Document]) -> "_Index":
         idx = cls({}, {}, {})
         # Plain ids (the current version) win over doc_id@date versions for every key.
         for meta in sorted(metas, key=lambda m: "@" not in m.doc_id):
             idx.add(meta)
         return idx
 
-    def add(self, meta: DocMeta) -> None:
+    def add(self, meta: Document) -> None:
         if (pid := page_id(meta.source_url)) is not None:
             self.by_page[pid] = meta.doc_id
-        for ref in meta.ref_numbers:
+        for ref in meta.refs:
             self.by_ref[_ref_key(ref)] = meta.doc_id
-        if meta.subject:
-            self.by_title[_title_key(meta.subject)] = meta.doc_id
+        if meta.title:
+            self.by_title[_title_key(meta.title)] = meta.doc_id
 
     def resolve(self, raw: RawEdge, known: set[str]) -> str | None:
         if raw.target_doc and raw.target_doc in known:
@@ -62,16 +62,17 @@ class _Index:
         return None
 
 
-def _stub(doc_id: str, *, ref: str | None = None, title: str | None = None,
-          pid: int | None = None) -> DocMeta:
+def _stub(doc_id: str, *, tenant: str, source: str, ref: str | None = None,
+          title: str | None = None, pid: int | None = None) -> Document:
     """Metadata-only node for a document we know of but do not hold (never invent contents)."""
     url = f"https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id={pid}&Mode=0" if pid else ""
-    return DocMeta(
-        doc_id=doc_id, issuer=Issuer.RBI,
-        doc_type=DocType.withdrawal_list if "withdrawn_list" in doc_id else DocType.circular,
-        ref_numbers=[ref] if ref else [], issue_date=None, department=None, addressees=[],
-        subject=title or ref or doc_id, language="en", source_url=url, fetched_at=None,
+    return Document(
+        doc_id=doc_id, tenant=tenant, source=source,
+        kind=DocKind.notice_list if "withdrawn_list" in doc_id else DocKind.circular,
+        version=None, refs=[ref] if ref else [], issue_date=None,
+        title=title or ref or doc_id, language="en", source_url=url, fetched_at=None,
         sha256=None, provenance="metadata_only", topics=[],
+        content_bearing="withdrawn_list" not in doc_id,
     )
 
 
@@ -97,19 +98,21 @@ class AmendmentGraph:
 
     # ---------- building ----------
     @classmethod
-    def build(cls, metas: list[DocMeta], raw: list[RawEdge]) -> "AmendmentGraph":
+    def build(cls, metas: list[Document], raw: list[RawEdge]) -> "AmendmentGraph":
         graph = cls()
         for meta in metas:
             graph._g.add_node(meta.doc_id, meta=meta)
         index = _Index.of(metas)
+        owner = {"tenant": metas[0].tenant, "source": metas[0].source} if metas else {
+            "tenant": "unknown", "source": "unknown"}
         for edge in raw:
             if edge.source_doc not in graph._g:
-                graph._g.add_node(edge.source_doc, meta=_stub(edge.source_doc))
+                graph._g.add_node(edge.source_doc, meta=_stub(edge.source_doc, **owner))
             target = index.resolve(edge, set(graph._g.nodes))
             if target is None:
                 target = _stub_id(edge)
                 if target not in graph._g:
-                    stub = _stub(target, ref=edge.target_ref, title=edge.target_title,
+                    stub = _stub(target, **owner, ref=edge.target_ref, title=edge.target_title,
                                  pid=edge.target_page_id)
                     graph._g.add_node(target, meta=stub)
                     index.add(stub)
@@ -122,14 +125,15 @@ class AmendmentGraph:
 
     def _add_edge(self, raw: RawEdge, target: str) -> None:
         edge = Edge(source_doc=raw.source_doc, target_doc=target, type=raw.type,
-                    effective_date=raw.effective_date, evidence_text=raw.evidence_text,
+                    effective_date=raw.effective_date, effective_version=raw.effective_version,
+                    evidence_text=raw.evidence_text,
                     method=raw.method, confidence=raw.confidence)
         self._g.add_edge(raw.source_doc, target, edge=edge, observed=raw.observed_date,
                          para=raw.target_para)
 
     def _compute_validity(self) -> None:
         for doc_id in self._g.nodes:
-            meta: DocMeta = self._g.nodes[doc_id]["meta"]
+            meta: Document = self._g.nodes[doc_id]["meta"]
             valid_from = meta.issue_date
             # A later version starts when it superseded the previous one.
             for _, _, data in self._g.out_edges(doc_id, data=True):
@@ -155,7 +159,7 @@ class AmendmentGraph:
     def doc_ids(self) -> list[str]:
         return list(self._g.nodes)
 
-    def meta(self, doc_id: str) -> DocMeta:
+    def meta(self, doc_id: str) -> Document:
         valid_from, valid_to, status = self._validity[doc_id]
         return self._g.nodes[doc_id]["meta"].model_copy(
             update={"valid_from": valid_from, "valid_to": valid_to, "status": status})
@@ -177,7 +181,7 @@ class AmendmentGraph:
                 if data["edge"].type not in REPLACING or source in seen:
                     continue
                 seen.add(source)
-                if self._g.nodes[source]["meta"].doc_type is DocType.withdrawal_list:
+                if not self._g.nodes[source]["meta"].content_bearing:
                     continue
                 if self.is_valid(source, as_of):
                     found.add(source)
@@ -210,7 +214,7 @@ class AmendmentGraph:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         graph = cls()
         for m in data["metas"]:
-            meta = DocMeta.model_validate(m)
+            meta = Document.model_validate(m)
             graph._g.add_node(meta.doc_id, meta=meta)
         for e in data["edges"]:
             edge = Edge.model_validate(e["edge"])

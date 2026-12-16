@@ -15,13 +15,15 @@ from urllib.parse import urlencode, urljoin, urlsplit
 import httpx
 from selectolax.lexbor import LexborHTMLParser as HTMLParser
 
-from opspilot.common.models import Issuer
 from opspilot.ingest.adapters.rbi_slice.ref_number import extract_ref_numbers
 from opspilot.ingest.listing import CrawlReport, Listing
 from opspilot.ingest.manifest import FetchRecord, Manifest
 from opspilot.ingest.polite_session import HostNotAllowed, PoliteSession, RobotsDisallowed
 
 SAVE_EVERY = 5  # manifest checkpoint interval (fetches)
+
+TENANT = "tenant_b"  # wired from tenants.yaml when the adapter is built (Phase F, F7)
+ADAPTER = "rbi_slice"
 
 
 @dataclass(frozen=True)
@@ -63,7 +65,6 @@ def parse_md_listing(html: str, base_url: str) -> list[Listing]:
             items.append(Listing(
                 url=urljoin(base_url, link.attributes["href"]),
                 title=_clean(link.text()),
-                issuer=Issuer.RBI,
                 listed_date=current,
                 source_page=base_url,
             ))
@@ -202,7 +203,8 @@ def _store(manifest: Manifest, raw_dir: Path, url: str, resp: httpx.Response,
         sha256=sha,
         content_type=resp.headers.get("content-type", "text/html"),
         local_path=path.relative_to(raw_dir.parent).as_posix(),  # portable: relative to data dir
-        issuer=Issuer.RBI,
+        tenant=TENANT,
+        adapter=ADAPTER,
         source_page=source_page,
         provenance="official",
         http_status=resp.status_code,

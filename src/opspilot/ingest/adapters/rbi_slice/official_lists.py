@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from selectolax.lexbor import LexborHTMLParser, LexborNode
 
-from opspilot.common.models import DocMeta, EdgeMethod, EdgeType
+from opspilot.common.contracts import Document, EdgeMethod, EdgeType
 from opspilot.ingest.adapters.rbi_slice.metadata import parse_date
 from opspilot.ingest.adapters.rbi_slice.ref_number import extract_ref_numbers
 from opspilot.ingest.parse.blocks import ParsedDoc, detect_para_id
@@ -53,7 +53,7 @@ def _ref_or_none(text: str) -> str | None:
     return refs[0].normalized if refs else None
 
 
-def _link_edges(node: LexborNode, source: DocMeta, evidence: str) -> list[RawEdge]:
+def _link_edges(node: LexborNode, source: Document, evidence: str) -> list[RawEdge]:
     edges = []
     for a in node.css("a"):
         pid = page_id(a.attributes.get("href") or "")
@@ -69,7 +69,7 @@ def _link_edges(node: LexborNode, source: DocMeta, evidence: str) -> list[RawEdg
     return edges
 
 
-def repeal_section_edges(page_html: str, source: DocMeta) -> list[RawEdge]:
+def repeal_section_edges(page_html: str, source: Document) -> list[RawEdge]:
     tree = LexborHTMLParser(page_html)
     edges: list[RawEdge] = []
     in_repeal = False      # inside a numbered paragraph that repeals things
@@ -130,7 +130,7 @@ def withdrawn_dor_edges(
     return _dedupe(edges)
 
 
-def modification_annex_edges(parsed: ParsedDoc, source: DocMeta) -> list[RawEdge]:
+def modification_annex_edges(parsed: ParsedDoc, source: Document) -> list[RawEdge]:
     """Paragraph-level `amends` edges from 'Directions | Paragraph | Extant | Modified' tables."""
     edges: list[RawEdge] = []
     for block in parsed.blocks:
