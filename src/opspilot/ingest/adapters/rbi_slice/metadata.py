@@ -5,11 +5,10 @@ from collections import defaultdict
 from datetime import UTC, date, datetime
 
 from opspilot.common.contracts import DocKind, Document
-from opspilot.common.ids import dept_doc_id, npci_doc_id, rbi_doc_id
+from opspilot.ingest.adapters.rbi_slice.ids import dept_doc_id, rbi_doc_id
 from opspilot.ingest.adapters.rbi_slice.ref_number import (
     RefNumber,
     extract_ref_numbers,
-    parse_npci_oc,
 )
 from opspilot.ingest.listing import Listing
 from opspilot.ingest.manifest import FetchRecord
@@ -24,7 +23,6 @@ _UPDATED_RE = re.compile(r"Updated as on ([A-Z][a-z]+\.? \d{1,2}, \d{4}|\d{2}-\d
 _SALUTATION = re.compile(r"^(Madam|Dear Sir|Sir)\b")
 HEADER_BLOCKS = 6
 SOURCE = "RBI"
-TENANT = "tenant_b"  # wired from tenants.yaml when the adapter is built (Phase F, F7)
 
 
 def parse_date(text: str) -> date | None:
@@ -65,9 +63,6 @@ def _doc_id(refs: list[RefNumber], sha: str) -> str:
         ref = next((r for r in refs if r.kind == kind), None)
         if ref:
             return build(ref.normalized)
-    npci = next((r for r in refs if r.kind == "npci_oc"), None)
-    if npci:
-        return npci_doc_id(*parse_npci_oc(npci.normalized))
     return f"unref_{sha[:12]}"
 
 
@@ -123,13 +118,13 @@ def extract_metadata(parsed: ParsedDoc, rec: FetchRecord, topics: list[str]) -> 
     )
 
 
-def metadata_only(listing: Listing) -> Document:
+def metadata_only(listing: Listing, *, tenant: str) -> Document:
     """Metadata node for a document whose text is not public (never invent its contents)."""
     refs = extract_ref_numbers(listing.ref_hint or "") or extract_ref_numbers(listing.title)
     kind = classify(listing.title)
     return Document(
         doc_id=_doc_id(refs, re.sub(r"\W", "", listing.title.lower())[:12].ljust(12, "0")),
-        tenant=TENANT,
+        tenant=tenant,
         source=SOURCE,
         kind=kind,
         title=listing.title,

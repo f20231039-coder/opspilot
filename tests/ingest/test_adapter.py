@@ -18,7 +18,7 @@ class FakeAdapter:
     def documents(self, ctx: FetchContext) -> Iterator:
         return iter([])
 
-    def edges(self, docs, parsed):
+    def edges(self, ctx, docs, parsed):
         return []
 
     def calendar(self):
@@ -45,7 +45,7 @@ def test_adapter_without_calendar_is_not_an_adapter():
 
         def fetch(self, ctx): ...
         def documents(self, ctx): ...
-        def edges(self, docs, parsed): ...
+        def edges(self, ctx, docs, parsed): ...
         def naming(self): ...
 
     assert not isinstance(NoCalendar(), SourceAdapter)

@@ -1,4 +1,4 @@
-"""doc_id builders (MEMORY.md conventions)."""
+"""RBI doc_id builders (MEMORY.md conventions)."""
 
 import re
 
@@ -11,10 +11,6 @@ def rbi_doc_id(rbi_serial: str) -> str:
     dept = f"{m.group(1).lower()}_" if m.group(1) else ""
     return f"rbi_{dept}{m.group(2)}_{m.group(3)}"
 
-
-def npci_doc_id(oc_number: str, suffix: str = "") -> str:
-    """('141', 'B') -> 'npci_upi_oc_141b'."""
-    return f"npci_upi_oc_{int(oc_number)}{suffix.strip().lower()}"
 
 
 def dept_doc_id(dept_ref: str) -> str:

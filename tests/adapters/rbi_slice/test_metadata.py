@@ -64,7 +64,7 @@ def test_classify(title, expected):
 
 def test_notice_lists_are_not_content_bearing():
     m = metadata_only(Listing(url="u", title="Consolidation of Regulations – Withdrawal of circulars",
-                              listed_date=date(2025, 11, 28), source_page="p"))
+                              listed_date=date(2025, 11, 28), source_page="p"), tenant="tenant_b")
     assert m.kind == "notice_list" and m.content_bearing is False
 
 
@@ -86,7 +86,7 @@ def test_dedupe_versions_keep_newest_plain_id():
 def test_metadata_only_document():
     m = metadata_only(Listing(url=None, title="Master Direction on Prepaid Payment Instruments",
                               listed_date=date(2023, 1, 5), source_page="p", ref_hint="RBI/DPSS/2021-22/82",
-                              public=False))
+                              public=False), tenant="tenant_b")
     assert m.provenance == "metadata_only" and m.doc_id == "rbi_dpss_2021-22_82"
     assert m.tenant == "tenant_b" and m.source == "RBI"
     assert m.issue_date == date(2023, 1, 5) and m.sha256 is None

@@ -13,6 +13,11 @@ rbi:
     RBI/2025-26/101: https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=13171&Mode=0   # KYC references in payments directions
     RBI/DBR/2015-16/18: https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=11566   # KYC Master Direction, 2016 (repealed 2025-11-28)
     RBI/DOR/2025-26/169: https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=13141  # Commercial Banks - KYC Directions, 2025
+  # Official lists fetched as pages of their own (not documents): who withdrew what, and when.
+  official_lists:
+    withdrawn_dor: https://www.rbi.org.in/Scripts/NotificationUserWithdrawnCircularDOR.aspx
+  # Documents kept for the index (DATA.md §1.2); must_have documents are always kept.
+  in_scope_topics: [kyc, ppi, payment_aggregator]
   topics:
     kyc: ["know your customer", "kyc"]
     ppi: ["prepaid payment instrument", "ppi"]

@@ -1,15 +1,10 @@
-from opspilot.common.ids import dept_doc_id, npci_doc_id, rbi_doc_id
+from opspilot.ingest.adapters.rbi_slice.ids import dept_doc_id, rbi_doc_id
 
 
 def test_rbi_doc_id():
     assert rbi_doc_id("RBI/2025-26/101") == "rbi_2025-26_101"
     assert rbi_doc_id("RBI/2025-26/100") == "rbi_2025-26_100"
 
-
-def test_npci_doc_id():
-    assert npci_doc_id("141") == "npci_upi_oc_141"
-    assert npci_doc_id("141", "B") == "npci_upi_oc_141b"
-    assert npci_doc_id("107", "A") == "npci_upi_oc_107a"
 
 
 def test_dept_doc_id():

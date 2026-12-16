@@ -1,7 +1,7 @@
 """What every source adapter provides. Adapters own all source/domain knowledge."""
 
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
@@ -21,6 +21,7 @@ class FetchContext:
     tenant: str
     settings: Settings
     refresh: bool = False
+    failures: list[dict] = field(default_factory=list)  # {"url", "title", "reason"} per unusable file
 
     @property
     def store(self) -> TenantStore:
@@ -37,11 +38,11 @@ class SourceAdapter(Protocol):
         ...
 
     def documents(self, ctx: FetchContext) -> Iterator[tuple[Document, ParsedDoc]]:
-        """Parse what was fetched into documents with their blocks."""
+        """Parse what was fetched into in-scope documents with their blocks; failures go to ctx.failures."""
         ...
 
-    def edges(self, docs: list[Document], parsed: dict[str, ParsedDoc]) -> list[RawEdge]:
-        """Version-graph edges this source states (official lists first)."""
+    def edges(self, ctx: FetchContext, docs: list[Document], parsed: dict[str, ParsedDoc]) -> list[RawEdge]:
+        """Version-graph edges this source states (official lists first). ctx gives the raw files."""
         ...
 
     def calendar(self) -> VersionCalendar:

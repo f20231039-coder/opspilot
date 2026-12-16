@@ -4,7 +4,7 @@ import hashlib
 import re
 
 from opspilot.common.contracts import DocKind, Document
-from opspilot.common.ids import dept_doc_id, rbi_doc_id
+from opspilot.ingest.adapters.rbi_slice.ids import dept_doc_id, rbi_doc_id
 from opspilot.ingest.adapters.rbi_slice.official_lists import page_id
 from opspilot.knowledge.version_graph.raw_edges import RawEdge
 
