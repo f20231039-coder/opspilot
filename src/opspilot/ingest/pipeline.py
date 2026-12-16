@@ -135,7 +135,7 @@ def _revalidate(graph: VersionGraph, store, settings: Settings, client) -> int:
 
 
 def _index(store, settings: Settings, embedder, client) -> int:
-    from opspilot.knowledge.qdrant_store import delete_tenant, index_chunks, open_client
+    from opspilot.knowledge.qdrant_store import open_client, sync_chunks
 
     chunks = store.load_chunks()
     if not chunks or not store.graph_path.exists():
@@ -149,8 +149,9 @@ def _index(store, settings: Settings, embedder, client) -> int:
     owned = client is None
     client = client or open_client(settings)
     try:
-        delete_tenant(client, store.tenant)  # a full rebuild: chunks of dropped documents must not linger
-        return index_chunks(client, embedder, store.tenant, [(c, docs[c.doc_id]) for c in chunks])
+        # only new or changed chunks are embedded; chunks of dropped documents are removed
+        embedded, _removed, _kept = sync_chunks(client, embedder, store.tenant, [(c, docs[c.doc_id]) for c in chunks])
+        return embedded
     finally:
         if owned:
             client.close()
