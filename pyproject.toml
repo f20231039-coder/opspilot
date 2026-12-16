@@ -46,7 +46,8 @@ packages = ["src/opspilot"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q -m \"not slow\""
+# -p no:faker: Faker (via docling -> polyfactory) queries WMI on import; see src/opspilot/_platform_fix.py
+addopts = "-q -m \"not slow\" -p no:faker"
 markers = ["slow: needs large model downloads (run with -m slow)"]
 pythonpath = ["tests"]
 

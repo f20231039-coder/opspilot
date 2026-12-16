@@ -87,7 +87,7 @@ It is the author's flagship project. Its versioned-knowledge module serves two c
 - Version/date resolution is easy to get off by one at the boundary; test boundaries explicitly.
 - Docker is optional: Qdrant runs in embedded mode. Install Docker Desktop (free for personal use) only for self-hosted Langfuse.
 - RBI PDFs (rbidocs.rbi.org.in) sit behind a JS bot challenge: HTML pages only, never bypass. npci.org.in robots.txt disallows all generic bots: NPCI is out.
-- Docling can segfault at interpreter exit on Windows: call `release_models()` after parsing (already done in the CLI and test conftest).
+- Exit crash on Windows (exit 139 / 0xC0000005 after all work is done) is CPython's `_wmi` module, not Docling: any process that ran a WMI query (`platform.system()` etc.) can die while exiting. `import opspilot` switches `platform` to its no-WMI fallback (`src/opspilot/_platform_fix.py`); pytest runs with `-p no:faker` because Faker (docling -> polyfactory) queries WMI on import. Never Linux/CI. `release_models()` after parsing is still good hygiene.
 - Gemini 3.x returns `AIMessage.content` as a list of blocks (with a thought signature): always read `.text`, never `.content`, for model output.
 - Free-tier Gemini latency swings from ~3 s to 40 s+ at peak; `models.timeout_s` = 120 and `max_retries` = 2 in settings.
 - _New gotchas for this project go here as they appear._
