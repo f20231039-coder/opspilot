@@ -1,4 +1,4 @@
-# data (corpus is rebuilt with `make crawl`; only the manifest is committed)
+# data (corpus is rebuilt with `make ingest`; only each tenant's manifest is committed)
 data/*
 !data/*/
 data/*/*

@@ -5,6 +5,8 @@
         manifest.parquet         one row per fetched (url, sha256)
         documents.parquet        Document metadata
         parsed/<doc_id>.json     parsed blocks
+        graph.json               version graph
+        chunks.parquet           chunks for the index
 
 Tenants never share a file. Paths stored in the manifest are relative to the tenant root.
 """
@@ -14,7 +16,7 @@ from pathlib import Path
 
 import polars as pl
 
-from opspilot.common.contracts import Document
+from opspilot.common.contracts import Chunk, Document
 from opspilot.ingest.parse.blocks import ParsedDoc
 
 
@@ -37,6 +39,14 @@ class TenantStore:
     @property
     def documents_path(self) -> Path:
         return self.root / "documents.parquet"
+
+    @property
+    def graph_path(self) -> Path:
+        return self.root / "graph.json"
+
+    @property
+    def chunks_path(self) -> Path:
+        return self.root / "chunks.parquet"
 
     @property
     def parsed_dir(self) -> Path:
@@ -69,3 +79,13 @@ class TenantStore:
 
     def load_parsed(self, doc_id: str) -> ParsedDoc:
         return ParsedDoc.model_validate_json(self._parsed_path(doc_id).read_text(encoding="utf-8"))
+
+    def save_chunks(self, chunks: list[Chunk]) -> None:
+        self.root.mkdir(parents=True, exist_ok=True)
+        rows = [{"json": c.model_dump_json()} for c in chunks]
+        pl.DataFrame(rows, schema={"json": pl.Utf8}).write_parquet(self.chunks_path)
+
+    def load_chunks(self) -> list[Chunk]:
+        if not self.chunks_path.exists():
+            return []
+        return [Chunk.model_validate_json(j) for j in pl.read_parquet(self.chunks_path)["json"]]

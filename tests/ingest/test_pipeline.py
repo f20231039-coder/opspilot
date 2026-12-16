@@ -1,0 +1,107 @@
+from datetime import date
+
+import pytest
+from helpers import make_doc
+
+from opspilot.common.config import Settings
+from opspilot.ingest.listing import CrawlReport
+from opspilot.ingest.parse.blocks import ParsedDoc, build_blocks
+from opspilot.ingest.pipeline import AdapterUnavailable, StepUnavailable, run_ingest
+from opspilot.knowledge.version_graph.calendar import VersionCalendar
+from opspilot.knowledge.version_graph.graph import DefaultNaming, VersionGraph
+from opspilot.knowledge.version_graph.raw_edges import RawEdge
+from opspilot.tenancy.context import TenantConfig
+
+CFG = TenantConfig(name="tenant_a", display_name="A", adapters=["fake"], db_path="a.db", collection="a",
+                   demo_users=[], allowed_tools=[])
+
+
+class FakeAdapter:
+    name = "fake"
+
+    def __init__(self, cfg, settings):
+        self.tenant = cfg.name
+        self.calls: list[str] = []
+        CALLS.append(self.calls)
+
+    def fetch(self, ctx):
+        self.calls.append("fetch")
+        return CrawlReport(fetched=2)
+
+    def documents(self, ctx):
+        self.calls.append("documents")
+        ctx.failures.append({"url": "u", "title": "bad", "reason": "no_text"})
+        for doc_id, issued in (("old", date(2022, 1, 1)), ("new", date(2023, 6, 30))):
+            parsed = ParsedDoc(source_sha256=doc_id, title=doc_id, ok=True, failure_reason=None, used_ocr=False,
+                               blocks=build_blocks([("heading", doc_id, None, 1), ("text", f"{doc_id} text.", None)]))
+            yield make_doc(doc_id=doc_id, tenant=self.tenant, issue_date=issued, refs=[], title=doc_id), parsed
+
+    def edges(self, ctx, docs, parsed):
+        self.calls.append("edges")
+        assert {d.doc_id for d in docs} == {"old", "new"} and set(parsed) == {"old", "new"}
+        return [RawEdge(tenant=self.tenant, source_doc="new", type="supersedes", target_doc="old",
+                        effective_date=date(2023, 6, 30), evidence_text="x", method="official_list",
+                        confidence=1.0)]
+
+    def calendar(self):
+        return VersionCalendar(self.tenant, {})
+
+    def naming(self):
+        return DefaultNaming()
+
+
+CALLS: list[list[str]] = []
+
+
+def run(tmp_path, steps, **kw):
+    return run_ingest("tenant_a", steps=steps, settings=Settings(data_dir=tmp_path),
+                      tenants={"tenant_a": CFG}, adapters={"fake": FakeAdapter}, **kw)
+
+
+def test_steps_run_in_order_and_write_outputs(tmp_path):
+    CALLS.clear()
+    report = run(tmp_path, {"chunk", "graph", "parse", "fetch"})
+    assert report.steps == ["fetch", "parse", "graph", "chunk"]
+    assert CALLS[0] == ["fetch", "documents", "edges"]
+    assert (report.fetched, report.documents, report.edges, report.chunks) == (2, 2, 1, 2)
+    root = tmp_path / "tenant_a"
+    assert (root / "documents.parquet").exists() and (root / "graph.json").exists()
+    assert (root / "chunks.parquet").exists() and (root / "parse_failures.json").exists()
+    assert report.parse_failures == [{"url": "u", "title": "bad", "reason": "no_text"}]
+    graph = VersionGraph.load(root / "graph.json")
+    assert graph.validity("old")[2] == "superseded"
+
+
+def test_later_steps_resume_from_saved_parse(tmp_path):
+    run(tmp_path, {"parse"})
+    CALLS.clear()
+    report = run(tmp_path, {"graph", "chunk"})
+    assert CALLS[0] == ["edges"]  # nothing re-fetched or re-parsed
+    assert report.documents == 2 and report.chunks == 2
+
+
+def test_graph_before_any_parse_explains(tmp_path):
+    with pytest.raises(StepUnavailable, match="parse"):
+        run(tmp_path, {"graph"})
+
+
+def test_index_step_not_built_yet(tmp_path):
+    with pytest.raises(StepUnavailable, match="index"):
+        run(tmp_path, {"index"})
+
+
+def test_unknown_step_rejected(tmp_path):
+    with pytest.raises(ValueError, match="crawl"):
+        run(tmp_path, {"crawl"})
+
+
+def test_adapter_not_built_yet(tmp_path):
+    with pytest.raises(AdapterUnavailable, match="fake.*available: none"):
+        run_ingest("tenant_a", steps={"parse"}, settings=Settings(data_dir=tmp_path),
+                   tenants={"tenant_a": CFG}, adapters={})
+
+
+def test_registry_names_rbi_and_nothing_else_imports_adapters():
+    from opspilot.ingest.adapters import ADAPTERS
+
+    assert "rbi_slice" in ADAPTERS

@@ -67,8 +67,7 @@ _To be filled with real numbers. Template:_
 ## Run it
 ```bash
 make setup          # env + deps
-make crawl          # download official docs/changelog (polite, rate-limited)
-make ingest         # parse -> chunk -> embed -> index; build version graph
+make ingest TENANT=tenant_b   # fetch, parse, version graph, chunk (embed + index from K6)
 make seed-db        # create the synthetic sample company database
 make serve          # FastAPI backend + UI
 make mcp-knowledge  # versioned-knowledge MCP server

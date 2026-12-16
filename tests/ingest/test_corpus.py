@@ -45,3 +45,14 @@ def test_raw_dir_is_per_adapter(tmp_path):
 def test_local_paths_resolve_against_tenant_root(tmp_path):
     store = TenantStore(tmp_path, "tenant_b")
     assert store.resolve("raw/rbi_slice/abc.html") == tmp_path / "tenant_b" / "raw" / "rbi_slice" / "abc.html"
+
+
+def test_chunks_round_trip(tmp_path):
+    from opspilot.common.contracts import Chunk
+
+    store = TenantStore(tmp_path, "tenant_b")
+    chunks = [Chunk(chunk_id="d#1", doc_id="d", tenant="tenant_b", section_path=["A"], anchor="1",
+                    kind="text", text="x", header="h", page=None, language="en")]
+    store.save_chunks(chunks)
+    assert store.load_chunks() == chunks
+    assert TenantStore(tmp_path, "tenant_a").load_chunks() == []

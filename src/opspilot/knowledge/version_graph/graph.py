@@ -268,6 +268,9 @@ class VersionGraph:
         edges += [d["edge"] for *_, d in self._g.out_edges(doc_id, data=True)]
         return sorted(edges, key=lambda e: (e.effective_date is None, e.effective_date or date.min))
 
+    def edge_count(self) -> int:
+        return self._g.number_of_edges()
+
     def unresolved(self) -> list[RawEdge]:
         return list(self._unresolved)
 

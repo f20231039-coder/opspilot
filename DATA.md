@@ -42,7 +42,7 @@ Limited to **KYC, PPI and Payment Aggregator** documents, collected by the built
 2. **KYC Master Direction 2016 repealed** the same day and replaced by entity-specific KYC directions; RBI/2025-26/101 updated references in payments directions.
 3. Master Directions "Updated as on" in-place updates; previous versions from RBI's own previous-versions pages.
 
-The adapter is already built; run the crawl once at Week 0 (`make crawl`) after setting the crawler contact. Collection rules: polite rate limits, honest User-Agent, no bypass of challenges, no corpus in Git.
+The adapter is already built; run it once with `make ingest TENANT=tenant_b` after setting the crawler contact. Collection rules: polite rate limits, honest User-Agent, no bypass of challenges, no corpus in Git.
 
 ### 1.3 Optional third corpus (stretch)
 A company-style internal handbook written by you (policies that get revised), only if you need a tenant with "internal" docs. Mark clearly as synthetic.

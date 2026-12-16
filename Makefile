@@ -1,11 +1,11 @@
 # OpsPilot commands. Targets marked "planned" exist in the plan but are not built yet.
 PY = uv run python -m opspilot.cli
 
-.PHONY: help setup test lint smoke crawl parse stats ingest seed-db serve mcp-knowledge mcp-data eval-knowledge eval-agents redteam
+.PHONY: help setup test lint smoke fetch ingest stats seed-db serve mcp-knowledge mcp-data eval-knowledge eval-agents redteam
 
 help:
-	@echo "ready:   setup test lint smoke crawl parse stats"
-	@echo "planned: ingest seed-db serve mcp-knowledge mcp-data eval-knowledge eval-agents redteam"
+	@echo "ready:   setup test lint smoke fetch ingest stats   (TENANT=tenant_a|tenant_b, STEPS=...)"
+	@echo "planned: seed-db serve mcp-knowledge mcp-data eval-knowledge eval-agents redteam"
 
 setup:
 	uv sync
@@ -19,8 +19,14 @@ lint:
 smoke:  ## live check of the configured LLMs (needs .env keys)
 	uv run python scripts/llm_smoke.py
 
-crawl parse stats:
-	$(PY) $@
+TENANT ?= tenant_b
+STEPS ?= fetch,parse,graph,chunk
 
-ingest seed-db serve mcp-knowledge mcp-data eval-knowledge eval-agents redteam:
+fetch stats:
+	$(PY) $@ --tenant $(TENANT)
+
+ingest:
+	$(PY) ingest --tenant $(TENANT) --steps $(STEPS)
+
+seed-db serve mcp-knowledge mcp-data eval-knowledge eval-agents redteam:
 	@echo "make $@: not implemented yet (see TASKS.md)"; exit 1
