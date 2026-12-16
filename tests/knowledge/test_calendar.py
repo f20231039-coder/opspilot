@@ -28,3 +28,13 @@ def test_label_at():
     assert CAL.label_at(date(2023, 1, 1)) == "1.10"
     assert CAL.label_at(date(2023, 6, 30)) == "2.0"
     assert CAL.label_at(date(2020, 1, 1)) is None
+
+
+def test_unknown_version_message_stays_short_for_long_histories():
+    from datetime import date, timedelta
+
+    cal = VersionCalendar("tenant_a", {f"1.{i}": date(2020, 1, 1) + timedelta(days=i) for i in range(40)})
+    with pytest.raises(ValueError) as e:
+        cal.resolve("v9")
+    msg = str(e.value)
+    assert "1.39" in msg and "1.0," not in msg and "and 30 more" in msg

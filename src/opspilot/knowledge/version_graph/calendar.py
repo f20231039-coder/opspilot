@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+KNOWN_SHOWN = 10  # newest labels listed in an unknown-version error
 
 
 def _norm(label: str) -> str:
@@ -26,12 +27,21 @@ class VersionCalendar:
         by_label = {_norm(k): v for k, v in self.releases.items()}
         if _norm(text) in by_label:
             return by_label[_norm(text)]
-        known = ", ".join(sorted(self.releases, key=_version_key)) or "none"
-        raise ValueError(f"unknown version '{as_of}' for {self.tenant}; known: {known}")
+        raise ValueError(f"unknown version '{as_of}' for {self.tenant}; known: {self._known()}")
+
+    def _known(self) -> str:
+        labels = sorted(self.releases, key=_version_key)
+        if not labels:
+            return "none"
+        shown = ", ".join(labels[-KNOWN_SHOWN:])
+        hidden = len(labels) - KNOWN_SHOWN
+        return f"{shown} (and {hidden} more)" if hidden > 0 else shown
 
     def label_at(self, d: date) -> str | None:
         """The newest release out on date d."""
-        out = [(when, _version_key(label), label) for label, when in self.releases.items() if when <= d]
+        out = [
+            (when, _version_key(label), label) for label, when in self.releases.items() if when <= d
+        ]
         return max(out)[2] if out else None
 
 

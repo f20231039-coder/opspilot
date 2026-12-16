@@ -19,6 +19,14 @@ from opspilot.ingest.adapters.pydantic_docs.migration import (
     extract_changes,
     symbol_pages,
 )
+from opspilot.ingest.adapters.pydantic_docs.release_notes import (
+    Release,
+    calendar_from,
+    parse_history,
+    release_edges,
+    release_note_documents,
+    series_start,
+)
 from opspilot.ingest.corpus import TenantStore
 from opspilot.ingest.listing import CrawlReport
 from opspilot.ingest.manifest import FetchRecord, Manifest
@@ -76,14 +84,41 @@ class PydanticDocsAdapter:
             if (path / ".git").exists():
                 yield version, path
 
+    def _latest(self, ctx: FetchContext) -> tuple[dict, Path] | None:
+        checkouts = list(self._checkouts(ctx))
+        return checkouts[-1] if checkouts else None  # versions are listed oldest -> newest
+
+    def releases(self, ctx: FetchContext) -> list[Release]:
+        """Releases from every checkout's HISTORY.md, newest checkout first on duplicates.
+
+        Each branch only lists its own later patches (v2's file stops at 1.10.24; the 1.10
+        branch has 1.10.25+), so one file alone misses releases."""
+        merged: dict[str, Release] = {}
+        for _, path in reversed(list(self._checkouts(ctx))):
+            history = path / self.sources["history_file"]
+            if history.exists():
+                for release in parse_history(history.read_text(encoding="utf-8", errors="replace")):
+                    merged.setdefault(release.version, release)
+        return sorted(merged.values(), key=lambda r: r.date, reverse=True)
+
     def documents(self, ctx: FetchContext) -> Iterator[tuple[Document, ParsedDoc]]:
         fetched = {r.version_label: r.fetched_at for r in Manifest(ctx.store.manifest_path).records()}
+        calendar = self.calendar(ctx)
         for version, path in self._checkouts(ctx):
+            try:  # a page is valid from the start of its series (v2.0 for "2.x"), not from the pinned tag
+                start = datetime.combine(calendar.resolve(series_start(version["label"])), datetime.min.time(), UTC)
+            except ValueError:
+                start = describe(path).committed_at
             yield from version_documents(
                 path, tenant=self.tenant, label=version["label"], tag=version["tag"],
                 web_url=self.sources["web_url"], docs_dir=self.sources["docs_dir"],
-                migration_page=self.sources["migration_page"], committed_at=describe(path).committed_at,
+                migration_page=self.sources["migration_page"], committed_at=start,
                 fetched_at=fetched.get(version["label"]), failures=ctx.failures)
+        latest = self._latest(ctx)
+        if latest:
+            yield from release_note_documents(self.releases(ctx), tenant=self.tenant,
+                                              web_url=self.sources["web_url"], tag=latest[0]["tag"],
+                                              history_file=self.sources["history_file"])
 
     # ---------- graph ----------
     def changes(self, ctx: FetchContext, docs: list[Document], parsed: dict[str, ParsedDoc]) -> list[ApiChange]:
@@ -92,12 +127,20 @@ class PydanticDocsAdapter:
 
     def edges(self, ctx: FetchContext, docs: list[Document], parsed: dict[str, ParsedDoc]) -> list[RawEdge]:
         old_label = self.sources["versions"][0]["label"]  # the version the migration guide migrates from
-        pages = symbol_pages(docs, parsed, version=old_label)
-        return changes_to_edges(self.changes(ctx, docs, parsed), pages)
+        old_pages = symbol_pages(docs, parsed, version=old_label)
+        all_pages: dict[str, list[str]] = {}
+        for version in self.sources["versions"]:
+            for name, ids in symbol_pages(docs, parsed, version=version["label"]).items():
+                all_pages[name] = sorted({*all_pages.get(name, []), *ids})
+        return [*changes_to_edges(self.changes(ctx, docs, parsed), old_pages),
+                *release_edges(self.releases(ctx), all_pages, docs=docs)]
 
     def calendar(self, ctx: FetchContext) -> VersionCalendar:
-        releases = {version["label"]: describe(path).committed_at.date() for version, path in self._checkouts(ctx)}
-        return VersionCalendar(self.tenant, releases)
+        releases = self.releases(ctx)
+        if releases:
+            return calendar_from(releases, tenant=self.tenant)
+        tags = {version["label"]: describe(path).committed_at.date() for version, path in self._checkouts(ctx)}
+        return VersionCalendar(self.tenant, tags)  # no HISTORY.md: tag commit dates
 
     def naming(self, ctx: FetchContext) -> DefaultNaming:
         return DefaultNaming()

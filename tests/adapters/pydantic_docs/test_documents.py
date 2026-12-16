@@ -20,7 +20,7 @@ def test_is_a_source_adapter():
 
 def test_one_document_per_page_per_version(tmp_path):
     adapter, ctx = fetched(tmp_path)
-    docs = {d.doc_id: (d, p) for d, p in adapter.documents(ctx)}
+    docs = {d.doc_id: (d, p) for d, p in adapter.documents(ctx) if d.kind != "release_note"}
     assert set(docs) == {
         "pyd_1.10_index", "pyd_1.10_usage_validators", "pyd_1.10_usage_models",
         "pyd_2.x_index", "pyd_2.x_concepts_validators", "pyd_2.x_concepts_models", "pyd_2.x_migration",
@@ -79,3 +79,22 @@ def test_adapter_changes_and_edges_from_the_migration_guide(tmp_path):
     edges = {(e.target_doc, e.type) for e in adapter.edges(ctx, docs, parsed)}
     assert ("pyd_1.10_usage_validators", "renamed_to") in edges
     assert ("pyd_1.10_usage_models", "renamed_to") in edges  # `.dict()` is mentioned there
+
+
+def test_pages_date_from_the_series_start_and_release_notes_included(tmp_path):
+    adapter, ctx = fetched(tmp_path)
+    docs = {d.doc_id: d for d, _ in adapter.documents(ctx)}
+    assert docs["pyd_2.x_index"].issue_date == date(2023, 6, 30)   # v2.0 in HISTORY.md
+    assert docs["pyd_1.10_index"].issue_date == date(2022, 8, 30)
+    assert docs["pyd_release_2.0"].kind == "release_note" and docs["pyd_release_1.10"].version == "1.10"
+    cal = adapter.calendar(ctx)
+    assert cal.resolve("2.0") == date(2023, 6, 30) and cal.resolve("1.10.0") == date(2022, 8, 30)
+
+
+def test_release_history_merges_every_checkout(tmp_path):
+    adapter, ctx = fetched(tmp_path)
+    v1_history = ctx.store.raw_dir("pydantic_docs") / "1.10" / "HISTORY.md"
+    v1_history.write_text("## v1.10.1 (2022-09-01)\n\n* v1-only patch\n\n" + v1_history.read_text(encoding="utf-8"),
+                          encoding="utf-8")
+    assert adapter.calendar(ctx).resolve("1.10.1") == date(2022, 9, 1)
+    assert [r.version for r in adapter.releases(ctx)].count("1.10.0") == 1
