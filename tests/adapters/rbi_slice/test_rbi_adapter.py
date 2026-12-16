@@ -63,7 +63,7 @@ def test_missing_contact_is_raised_before_any_request(tmp_path):
         a.fetch(FetchContext(data_dir=tmp_path, tenant="tenant_b", settings=settings))
 
 
-def test_calendar_and_naming():
-    a = adapter()
-    assert a.calendar().tenant == "tenant_b" and a.calendar().resolve("2025-11-28") == date(2025, 11, 28)
-    assert a.naming().stub_id.__self__.__class__.__name__ == "RbiNaming"
+def test_calendar_and_naming(tmp_path):
+    a, c = adapter(), ctx(tmp_path)
+    assert a.calendar(c).tenant == "tenant_b" and a.calendar(c).resolve("2025-11-28") == date(2025, 11, 28)
+    assert type(a.naming(c)).__name__ == "RbiNaming"

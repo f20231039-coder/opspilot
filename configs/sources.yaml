@@ -31,3 +31,13 @@ npci:
   upi:
     circular_url: https://www.npci.org.in/what-we-do/upi/circular
     from_fy: "2022-23"
+pydantic_docs:
+  # Official docs live in the repo (MIT). Tags pinned 2026-12-16 with `git ls-remote --tags`.
+  repo: https://github.com/pydantic/pydantic.git
+  web_url: https://github.com/pydantic/pydantic
+  versions:
+    - {label: "1.10", tag: v1.10.27}
+    - {label: "2.x", tag: v2.14.4}
+  docs_dir: docs
+  history_file: HISTORY.md
+  migration_page: migration.md

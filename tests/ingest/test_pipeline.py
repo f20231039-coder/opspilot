@@ -43,10 +43,10 @@ class FakeAdapter:
                         effective_date=date(2023, 6, 30), evidence_text="x", method="official_list",
                         confidence=1.0)]
 
-    def calendar(self):
+    def calendar(self, ctx):
         return VersionCalendar(self.tenant, {})
 
-    def naming(self):
+    def naming(self, ctx):
         return DefaultNaming()
 
 
@@ -104,4 +104,4 @@ def test_adapter_not_built_yet(tmp_path):
 def test_registry_names_rbi_and_nothing_else_imports_adapters():
     from opspilot.ingest.adapters import ADAPTERS
 
-    assert "rbi_slice" in ADAPTERS
+    assert {"rbi_slice", "pydantic_docs"} <= set(ADAPTERS)

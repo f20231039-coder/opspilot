@@ -14,7 +14,6 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 import httpx
-import yaml
 
 from opspilot.common.config import CrawlerSettings
 from opspilot.common.contracts import Document
@@ -34,16 +33,12 @@ from opspilot.ingest.listing import CrawlReport
 from opspilot.ingest.manifest import Manifest
 from opspilot.ingest.parse.blocks import ParsedDoc
 from opspilot.ingest.polite_session import HostNotAllowed, PoliteSession, RobotsDisallowed
+from opspilot.ingest.sources import load_sources  # noqa: F401 - re-exported for callers
 from opspilot.knowledge.version_graph.calendar import VersionCalendar
 from opspilot.knowledge.version_graph.raw_edges import RawEdge
 
-SOURCES_FILE = Path("configs/sources.yaml")
 NAME = "rbi_slice"
 WITHDRAWN_DOR = "withdrawn_dor"
-
-
-def load_sources(path: Path = SOURCES_FILE) -> dict:
-    return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
 
 
 def _today() -> date:
@@ -144,9 +139,9 @@ class RbiAdapter:
             edges += modification_annex_edges(parsed[doc.doc_id], doc) + text_edges(parsed[doc.doc_id], doc)
         return edges
 
-    def calendar(self) -> VersionCalendar:
+    def calendar(self, ctx: FetchContext) -> VersionCalendar:
         # RBI versions are dated ("Updated as on ..."), and ISO dates resolve without labels.
         return VersionCalendar(self.tenant, {})
 
-    def naming(self) -> RbiNaming:
+    def naming(self, ctx: FetchContext) -> RbiNaming:
         return RbiNaming()

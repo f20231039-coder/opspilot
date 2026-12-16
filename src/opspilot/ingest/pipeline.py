@@ -95,8 +95,8 @@ def run_ingest(tenant: str, *, steps: set[str], refresh: bool = False, settings:
                 docs, parsed = _load_parsed(store)
             if step == "graph":
                 edges = [e for adapter in sources for e in adapter.edges(ctx, docs, parsed)]
-                calendar = sources[0].calendar() if sources else None
-                naming = sources[0].naming() if sources else None
+                calendar = sources[0].calendar(ctx) if sources else None
+                naming = sources[0].naming(ctx) if sources else None
                 graph = VersionGraph.build(docs, edges, calendar, naming=naming)
                 graph.save(store.graph_path)
                 report.edges = graph.edge_count()

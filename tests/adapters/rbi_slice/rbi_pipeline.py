@@ -34,7 +34,7 @@ def run_fixture_pipeline(data_dir: Path, monkeypatch=None) -> dict:
     docs = [d for d, _ in pairs]
     parsed = {d.doc_id: p for d, p in pairs}
     edges = adapter.edges(ctx, docs, parsed)
-    graph = VersionGraph.build(docs, edges, adapter.calendar(), naming=adapter.naming())
+    graph = VersionGraph.build(docs, edges, adapter.calendar(ctx), naming=adapter.naming(ctx))
     chunks = [c for d in docs if d.provenance != "metadata_only" for c in chunk_document(d, parsed[d.doc_id])]
     return summarise(docs, graph, chunks)
 

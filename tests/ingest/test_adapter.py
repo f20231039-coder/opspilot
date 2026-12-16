@@ -21,10 +21,10 @@ class FakeAdapter:
     def edges(self, ctx, docs, parsed):
         return []
 
-    def calendar(self):
+    def calendar(self, ctx):
         return VersionCalendar(self.tenant, {})
 
-    def naming(self):
+    def naming(self, ctx):
         return DefaultNaming()
 
 
@@ -46,6 +46,6 @@ def test_adapter_without_calendar_is_not_an_adapter():
         def fetch(self, ctx): ...
         def documents(self, ctx): ...
         def edges(self, ctx, docs, parsed): ...
-        def naming(self): ...
+        def naming(self, ctx): ...
 
     assert not isinstance(NoCalendar(), SourceAdapter)

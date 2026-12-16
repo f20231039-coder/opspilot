@@ -1,0 +1,70 @@
+from datetime import date
+
+from pydantic_fixture_repo import make_repo, sources_for
+
+from opspilot.common.config import Settings
+from opspilot.ingest.adapter import FetchContext, SourceAdapter
+from opspilot.ingest.adapters.pydantic_docs.adapter import PydanticDocsAdapter
+
+
+def fetched(tmp_path):
+    adapter = PydanticDocsAdapter("tenant_a", sources_for(make_repo(tmp_path / "src")))
+    ctx = FetchContext(data_dir=tmp_path / "data", tenant="tenant_a", settings=Settings(data_dir=tmp_path / "data"))
+    adapter.fetch(ctx)
+    return adapter, ctx
+
+
+def test_is_a_source_adapter():
+    assert isinstance(PydanticDocsAdapter("tenant_a", sources_for("x")), SourceAdapter)
+
+
+def test_one_document_per_page_per_version(tmp_path):
+    adapter, ctx = fetched(tmp_path)
+    docs = {d.doc_id: (d, p) for d, p in adapter.documents(ctx)}
+    assert set(docs) == {
+        "pyd_1.10_index", "pyd_1.10_usage_validators", "pyd_1.10_usage_models",
+        "pyd_2.x_index", "pyd_2.x_concepts_validators", "pyd_2.x_concepts_models", "pyd_2.x_migration",
+    }
+    doc, parsed = docs["pyd_1.10_usage_validators"]
+    assert (doc.tenant, doc.source, doc.kind, doc.version) == ("tenant_a", "Pydantic", "doc_page", "1.10")
+    assert doc.title == "Validators" and doc.topics == ["usage"] and doc.issue_date == date(2022, 8, 30)
+    assert parsed.anchors == "section" and any(b.anchor == "pre-and-per-item-validators" for b in parsed.blocks)
+    assert docs["pyd_2.x_index"][0].topics == ["overview"]
+
+
+def test_migration_page_classified(tmp_path):
+    adapter, ctx = fetched(tmp_path)
+    docs = {d.doc_id: d for d, _ in adapter.documents(ctx)}
+    assert docs["pyd_2.x_migration"].kind == "migration_guide"
+    assert docs["pyd_2.x_migration"].title == "Migration Guide"  # its H1
+
+
+def test_title_falls_back_to_a_readable_page_name():
+    from opspilot.ingest.adapters.pydantic_docs.documents import fallback_title
+
+    assert fallback_title("concepts/json_schema.md") == "Json schema"
+    assert fallback_title("migration.md") == "Migration"
+    assert sum(d.kind == "migration_guide" for d in docs.values()) == 1
+
+
+def test_urls_point_at_the_tag(tmp_path):
+    adapter, ctx = fetched(tmp_path)
+    docs = {d.doc_id: d for d, _ in adapter.documents(ctx)}
+    assert docs["pyd_2.x_concepts_models"].source_url == \
+        "https://github.com/pydantic/pydantic/blob/v2.0.0/docs/concepts/models.md"
+    assert docs["pyd_1.10_index"].attrs == {"path": "index.md", "tag": "v1.10.0"}
+
+
+def test_ids_stable_and_unique_across_runs(tmp_path):
+    adapter, ctx = fetched(tmp_path)
+    first = [d.doc_id for d, _ in adapter.documents(ctx)]
+    second = [d.doc_id for d, _ in adapter.documents(ctx)]
+    assert first == second and len(first) == len(set(first))
+
+
+def test_empty_page_is_a_parse_failure_not_a_document(tmp_path):
+    adapter, ctx = fetched(tmp_path)
+    (ctx.store.raw_dir("pydantic_docs") / "2.x" / "docs" / "empty.md").write_text("---\ntitle: x\n---\n", encoding="utf-8")
+    ids = [d.doc_id for d, _ in adapter.documents(ctx)]
+    assert "pyd_2.x_empty" not in ids
+    assert any(f["reason"] == "no_text" and f["title"].endswith("empty.md") for f in ctx.failures)

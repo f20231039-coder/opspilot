@@ -45,10 +45,10 @@ class SourceAdapter(Protocol):
         """Version-graph edges this source states (official lists first). ctx gives the raw files."""
         ...
 
-    def calendar(self) -> VersionCalendar:
-        """Release labels -> dates for this source (empty for date-only sources)."""
+    def calendar(self, ctx: FetchContext) -> VersionCalendar:
+        """Release labels -> dates for this source (from fetched data; empty for date-only sources)."""
         ...
 
-    def naming(self) -> TargetNaming:
+    def naming(self, ctx: FetchContext) -> TargetNaming:
         """How this source names and finds documents known only by reference."""
         ...

@@ -62,7 +62,8 @@ def test_unknown_tenant_exits_2_with_list(data_dir):
     assert result.exit_code == 2 and "tenant_a, tenant_b" in result.output
 
 
-def test_adapter_not_built_yet_exits_2(data_dir):
+def test_adapter_not_built_yet_exits_2(data_dir, monkeypatch):
+    monkeypatch.delitem(registry.ADAPTERS, "pydantic_docs")
     result = CliRunner().invoke(cli.app, ["ingest", "--tenant", "tenant_a", "--steps", "parse"])
     assert result.exit_code == 2 and "pydantic_docs" in result.output
 
