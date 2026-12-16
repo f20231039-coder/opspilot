@@ -44,7 +44,7 @@ def summarise(data_dir: Path) -> dict:
     )
     from opspilot.ingest.adapters.rbi_slice.text_edges import text_edges
     from opspilot.ingest.adapters.rbi_slice.versions import version_edges
-    from opspilot.ingest.chunk.paragraph_chunker import chunk_document
+    from opspilot.ingest.chunk.section_chunker import chunk_document
     from opspilot.ingest.corpus import TenantStore
     from opspilot.ingest.manifest import Manifest
     from opspilot.knowledge.version_graph.calendar import VersionCalendar
@@ -76,7 +76,8 @@ def summarise(data_dir: Path) -> dict:
         "validity": {d: [iso(f), iso(t), str(s)] for d in sorted(graph.doc_ids())
                      for f, t, s in [graph.validity(d)]},
         "unresolved": len(graph.unresolved()),
-        "chunks": sorted([c.chunk_id, hashlib.md5(c.text.encode()).hexdigest()] for c in chunks),
+        # chunk texts per document (ids and headers changed format in F5; texts must not)
+        "chunks": sorted([c.doc_id, hashlib.md5(c.text.encode()).hexdigest()] for c in chunks),
     }
 
 
@@ -88,6 +89,8 @@ def load_snapshot() -> dict:
     data = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
     data["documents"] = sorted([d, KIND_RENAMES.get(k, k), p, i] for d, k, p, i in data["documents"])
     data["edges"] = sorted(tuple(e) for e in data["edges"])
+    # pre-F5 snapshots stored chunk ids ("<doc_id>#<para>"); compare by owning document
+    data["chunks"] = sorted([cid.split("#", 1)[0], h] for cid, h in data["chunks"])
     return data
 
 

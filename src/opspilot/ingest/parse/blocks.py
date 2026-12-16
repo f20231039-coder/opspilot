@@ -15,6 +15,11 @@ from pydantic import BaseModel
 from opspilot.common.contracts import Language
 
 BlockKind = Literal["heading", "text", "list", "table", "code"]
+# How a document's anchors work, so chunking never has to guess:
+#   section   - content blocks carry their heading's anchor (Markdown docs)
+#   paragraph - each numbered block carries its own paragraph id; numbering may restart (RBI)
+#   none      - no anchors; structure comes from headings only (plain PDFs)
+AnchorScheme = Literal["section", "paragraph", "none"]
 _VERBATIM: set[BlockKind] = {"code", "table"}
 
 
@@ -35,6 +40,7 @@ class ParsedDoc(BaseModel):
     ok: bool
     failure_reason: str | None
     used_ocr: bool
+    anchors: AnchorScheme = "none"
 
     @property
     def language(self) -> Language:

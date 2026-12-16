@@ -14,7 +14,7 @@ C101 = make_doc(doc_id="rbi_2025-26_101", issue_date=date(2025, 11, 28),
 
 def doc(*paras):
     return ParsedDoc(source_sha256="x", title="", ok=True, failure_reason=None, used_ocr=False,
-                     blocks=number_blocks(build_blocks([("text", p, None) for p in paras])))
+                     blocks=number_blocks(build_blocks([("text", p, None) for p in paras])), anchors="paragraph")
 
 
 def test_repeal_sentence_in_circular_101():

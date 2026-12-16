@@ -42,7 +42,7 @@ def parse_markdown(text: str, *, title_hint: str | None = None) -> ParsedDoc:
     h1 = next((b.text for b in blocks if b.kind == "heading" and b.level == 1), None)
     title = meta_title or h1 or title_hint or ""
     return ParsedDoc(source_sha256=sha, title=title, blocks=blocks, ok=bool(blocks),
-                     failure_reason=None if blocks else "no_text", used_ocr=False)
+                     failure_reason=None if blocks else "no_text", used_ocr=False, anchors="section")
 
 
 def _split_front_matter(text: str) -> tuple[str, str | None]:

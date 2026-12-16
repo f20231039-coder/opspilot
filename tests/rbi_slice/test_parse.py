@@ -12,6 +12,7 @@ def test_numbered_pdf_gets_paragraph_anchors(tmp_path):
     doc = parse_file(pdf, ocr=False)
     assert doc.ok
     assert {"1", "2"} <= {b.anchor for b in doc.blocks if b.anchor}
+    assert doc.anchors == "paragraph"
 
 
 def test_html_file_goes_to_html_parser(tmp_path):

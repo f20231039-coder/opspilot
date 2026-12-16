@@ -71,7 +71,7 @@ def parse_rbi_html(html: str, *, source_sha256: str) -> ParsedDoc:
                 _walk(cell, items)
     blocks = number_blocks(build_blocks(items))
     title = next((b.text for b in blocks if b.kind == "heading"), "")
-    return ParsedDoc(source_sha256=source_sha256, title=title, blocks=blocks, ok=bool(blocks),
+    return ParsedDoc(source_sha256=source_sha256, title=title, blocks=blocks, ok=bool(blocks), anchors="paragraph",
                      failure_reason=None if blocks else "no_text", used_ocr=False)
 
 

@@ -18,6 +18,6 @@ def parse_file(path: Path, *, ocr: bool = True) -> ParsedDoc:
         return parse_rbi_html(decode_html(data), source_sha256=hashlib.sha256(data).hexdigest())
     if suffix == ".pdf":
         doc = parse_pdf(path, ocr=ocr)
-        return doc.model_copy(update={"blocks": number_blocks(doc.blocks)})
+        return doc.model_copy(update={"blocks": number_blocks(doc.blocks), "anchors": "paragraph"})
     return ParsedDoc(source_sha256=hashlib.sha256(path.read_bytes()).hexdigest(), title="", blocks=[],
                      ok=False, failure_reason=f"unsupported_type:{path.suffix}", used_ocr=False)

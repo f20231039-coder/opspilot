@@ -59,7 +59,7 @@ def by_text(fragment):
 
 def test_title_from_front_matter_and_front_matter_removed():
     d = doc()
-    assert d.title == "Validators" and d.ok
+    assert d.title == "Validators" and d.ok and d.anchors == "section"
     assert not any("description:" in b.text for b in d.blocks)
 
 
