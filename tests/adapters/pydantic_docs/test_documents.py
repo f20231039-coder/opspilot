@@ -37,6 +37,7 @@ def test_migration_page_classified(tmp_path):
     docs = {d.doc_id: d for d, _ in adapter.documents(ctx)}
     assert docs["pyd_2.x_migration"].kind == "migration_guide"
     assert docs["pyd_2.x_migration"].title == "Migration Guide"  # its H1
+    assert sum(d.kind == "migration_guide" for d in docs.values()) == 1
 
 
 def test_title_falls_back_to_a_readable_page_name():
@@ -44,7 +45,6 @@ def test_title_falls_back_to_a_readable_page_name():
 
     assert fallback_title("concepts/json_schema.md") == "Json schema"
     assert fallback_title("migration.md") == "Migration"
-    assert sum(d.kind == "migration_guide" for d in docs.values()) == 1
 
 
 def test_urls_point_at_the_tag(tmp_path):
