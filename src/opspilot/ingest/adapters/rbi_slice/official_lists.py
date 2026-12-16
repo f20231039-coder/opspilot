@@ -54,13 +54,21 @@ def _ref_or_none(text: str) -> str | None:
     return refs[0].normalized if refs else None
 
 
+_COMMUNICATED = re.compile(r"(communicated|conveyed|announced)\s+(vide|in|through|by)(\s+(the\s+)?circular)?\s*$",
+                          re.IGNORECASE)
+
+
 def _link_edges(node: LexborNode, source: Document, evidence: str) -> list[RawEdge]:
     edges = []
+    text, cursor = _text(node), 0
     for a in node.css("a"):
         pid = page_id(a.attributes.get("href") or "")
-        if pid is None:
-            continue
         label = _text(a)
+        at = text.find(label, cursor) if label else -1
+        before = text[max(0, at - 60):at] if at >= 0 else ""
+        cursor = at + len(label) if at >= 0 else cursor
+        if pid is None or _COMMUNICATED.search(before):
+            continue  # "repealed, as communicated vide circular X": X announced the repeal, it is not repealed
         edges.append(RawEdge(
             tenant=source.tenant, source_doc=source.doc_id, type=EdgeType.repeals,
             target_key=f"page:{pid}",

@@ -71,3 +71,14 @@ def test_modification_annex_101():
     ppi = [e for e in edges if e.target_title and "Prepaid Payment Instruments" in e.target_title]
     assert ppi and ppi[0].type == "amends" and ppi[0].target_para == "6.1"
     assert ppi[0].effective_date == date(2025, 11, 28) and ppi[0].method == "official_list"
+
+
+def test_circular_that_only_communicated_a_repeal_is_not_repealed():
+    page = ('<html><body><p>80. With the issue of these Directions, the existing Directions, instructions, and '
+            'guidelines relating to Know Your Customer stand repealed, as communicated vide circular '
+            '<a href="https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=13170&amp;Mode=0">'
+            'DOR.RRC.REC.302/33-01-010/2025-26</a> dated November 28, 2025. The circular '
+            '<a href="https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=10292&amp;Mode=0">'
+            'DBR.AML.BC.No.81/14.01.001/2015-16</a> is also repealed.</p></body></html>')
+    kyc = make_doc(doc_id="rbi_dor_2025-26_169", kind="regulation", issue_date=date(2025, 11, 28))
+    assert [e.target_key for e in repeal_section_edges(page, kyc)] == ["page:10292"]
