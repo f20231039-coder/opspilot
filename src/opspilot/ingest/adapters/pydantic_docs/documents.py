@@ -11,6 +11,7 @@ from opspilot.ingest.parse.blocks import ParsedDoc
 from opspilot.ingest.parse.markdown_parser import parse_markdown
 
 SOURCE = "Pydantic"
+_INCLUDE = re.compile(r"\{!\s*([^!]+?)\s*!\}")  # markdown-include (v1 docs): {!path!}, base path docs/
 ROOT_TOPIC = "overview"
 
 
@@ -23,6 +24,26 @@ def page_slug(rel: str) -> str:
 def fallback_title(rel: str) -> str:
     """'concepts/json_schema.md' -> 'Json schema' (for pages whose title lives only in mkdocs nav)."""
     return rel.removesuffix(".md").rsplit("/", 1)[-1].replace("_", " ").replace("-", " ").capitalize()
+
+
+def inline_includes(text: str, docs_root: Path) -> str:
+    """Resolve v1's markdown-include markers the way its docs build did.
+
+    `{!.tmp_examples/NAME.md!}` was generated from `examples/NAME.py`: inline that source as a
+    Python block. Other includes are inlined from the docs folder. Generated files we do not have
+    (the changelog, covered by the release-note documents) are dropped rather than left as markers.
+    """
+    def resolve(m: re.Match) -> str:
+        target = m.group(1)
+        if target.startswith(".tmp_examples/"):
+            source = docs_root / "examples" / (Path(target).stem + ".py")
+            if source.exists():
+                return "```py\n" + source.read_text(encoding="utf-8").rstrip("\n") + "\n```"
+            return ""
+        path = docs_root / target
+        return path.read_text(encoding="utf-8").strip() if path.is_file() else ""
+
+    return _INCLUDE.sub(resolve, text)
 
 
 def doc_id_for(label: str, rel: str) -> str:
@@ -38,7 +59,8 @@ def version_documents(checkout: Path, *, tenant: str, label: str, tag: str, web_
         if any(part.startswith(".") for part in rel.split("/")):
             continue  # ".benchmarks_table.md" etc. are snippets included into pages, not pages
         data = path.read_bytes()
-        parsed = parse_markdown(data.decode("utf-8", errors="replace"), title_hint=fallback_title(rel))
+        text = inline_includes(data.decode("utf-8", errors="replace"), docs_root)
+        parsed = parse_markdown(text, title_hint=fallback_title(rel))
         url = f"{web_url.rstrip('/')}/blob/{tag}/{docs_dir}/{rel}"
         if not parsed.ok:
             failures.append({"url": url, "title": f"{label}/{rel}", "reason": parsed.failure_reason})

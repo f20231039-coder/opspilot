@@ -113,3 +113,20 @@ def test_curated_page_moves_come_from_sources(tmp_path):
     edges = adapter.edges(ctx, [d for d, _ in pairs], {d.doc_id: p for d, p in pairs})
     sup = {e.target_doc: e.source_doc for e in edges if e.type == "supersedes"}
     assert sup["pyd_1.10_usage_models"] == "pyd_2.x_concepts_validators"
+
+
+def test_v1_example_includes_are_inlined_as_code(tmp_path):
+    from opspilot.ingest.adapters.pydantic_docs.documents import inline_includes
+
+    docs = tmp_path / "docs"
+    (docs / "examples").mkdir(parents=True)
+    (docs / "examples" / "validators_simple.py").write_text("@validator('name')\ndef check(cls, v):\n    return v\n",
+                                                             encoding="utf-8")
+    (docs / "usage").mkdir()
+    (docs / "usage" / "snippet.md").write_text("Shared *note*.\n", encoding="utf-8")
+    text = ("# Validators\n\n{!.tmp_examples/validators_simple.md!}\n\n{!usage/snippet.md!}\n\n"
+            "{!.changelog.md!}\n\n{!.tmp_examples/missing.md!}\n")
+    out = inline_includes(text, docs)
+    assert "```py\n@validator('name')\ndef check(cls, v):\n    return v\n```" in out
+    assert "Shared *note*." in out
+    assert "{!" not in out  # unresolvable includes (generated changelog, missing files) are dropped
