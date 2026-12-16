@@ -1,0 +1,28 @@
+# In-scope sources (DATA.md §1, PRD.md §4). Re-check the RBI MD page at crawl time.
+rbi:
+  base_url: https://www.rbi.org.in
+  # rbidocs.rbi.org.in (PDFs) answers with a bot-protection challenge, so only HTML pages are crawled.
+  allowed_hosts: [rbi.org.in, www.rbi.org.in]
+  master_directions:
+    url: https://www.rbi.org.in/Scripts/BS_ViewMasterDirections.aspx
+    did: 344          # Payment and Settlement System department
+  notifications_url: https://www.rbi.org.in/Scripts/NotificationUser.aspx
+  # Documents fetched even if no listing page links them (ref -> official page URL).
+  must_have:
+    RBI/2025-26/100: https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=13170&Mode=0   # withdrawal of 9,445 circulars
+    RBI/2025-26/101: https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=13171&Mode=0   # KYC references in payments directions
+    RBI/DBR/2015-16/18: https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=11566   # KYC Master Direction, 2016 (repealed 2025-11-28)
+    RBI/DOR/2025-26/169: https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=13141  # Commercial Banks - KYC Directions, 2025
+  topics:
+    kyc: ["know your customer", "kyc"]
+    ppi: ["prepaid payment instrument", "ppi"]
+    payment_aggregator: ["payment aggregator", "payment gateway"]
+    security_auth: ["authentication mechanism", "cyber resilience", "digital payment security", "e-mandate", "additional factor of authentication"]
+    payment_systems: ["authorisation to operate a payment system", "access criteria for payment systems", "bharat bill payment"]
+    withdrawal: ["withdrawal of circulars", "circulars withdrawn", "repeal"]
+npci:
+  base_url: https://www.npci.org.in
+  allowed_hosts: [npci.org.in, www.npci.org.in]
+  upi:
+    circular_url: https://www.npci.org.in/what-we-do/upi/circular
+    from_fy: "2022-23"

@@ -1,0 +1,17 @@
+# data (corpus is rebuilt with `make crawl`; only the manifest is committed)
+data/*
+!data/manifest.parquet
+# secrets
+.env
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+# node
+web/node_modules/
+web/.next/
+# local tooling (never committed)
+docs/plans/
+.superpowers/

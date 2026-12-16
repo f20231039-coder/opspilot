@@ -1,0 +1,16 @@
+# Defaults live in src/opspilot/common/config.py; override here or with OPSPILOT_* env vars.
+data_dir: data
+qdrant_path: data/qdrant   # Qdrant embedded mode (free, no server); set qdrant_url to use a server instead
+models:                    # free only: local Ollama by default
+  strong: ollama:qwen3:8b
+  small: ollama:qwen3:4b
+  judge: ollama:llama3.1:8b
+crawler:
+  min_delay_s: 3.0
+  max_retries: 3
+  timeout_s: 30
+retrieval:
+  candidates: 30   # retrieve 30 -> rerank -> keep 6-8
+  keep: 8
+  rewrite_limit: 2
+  regenerate_limit: 2
