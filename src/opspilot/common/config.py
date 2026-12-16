@@ -40,6 +40,9 @@ class ModelSettings(BaseModel):
 
 
 class RetrievalSettings(BaseModel):
+    embedding_model: str = "BAAI/bge-m3"
+    reranker_model: str = "Alibaba-NLP/gte-multilingual-reranker-base"  # cached; bge-reranker-v2-m3 is the larger option
+    embed_batch_size: int = 8
     candidates: int = 30
     keep: int = 8
     rewrite_limit: int = 2
@@ -57,6 +60,7 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     qdrant_url: str | None = None  # None -> Qdrant embedded mode at qdrant_path (free, no server)
     qdrant_path: Path = Path("data/qdrant")
+    models_dir: Path | None = None  # Hugging Face cache for embedding/reranker models; None -> HF default
     crawler: CrawlerSettings = CrawlerSettings()
     models: ModelSettings = ModelSettings()
     retrieval: RetrievalSettings = RetrievalSettings()

@@ -36,6 +36,8 @@ def _run(tenant: str, steps: set[str], refresh: bool) -> None:
         typer.echo(f"  edges {report.edges}, unresolved targets {report.unresolved}")
     if "chunk" in report.steps:
         typer.echo(f"  chunks {report.chunks}")
+        if report.indexed:
+            typer.echo(f"  indexed {report.indexed}")
 
 
 @app.command()

@@ -88,9 +88,26 @@ def test_graph_before_any_parse_explains(tmp_path):
         run(tmp_path, {"graph"})
 
 
-def test_index_step_not_built_yet(tmp_path):
-    with pytest.raises(StepUnavailable, match="index"):
-        run(tmp_path, {"index"})
+def test_index_step_embeds_chunks_with_graph_validity(tmp_path):
+    from helpers import FakeEmbedder
+    from qdrant_client import QdrantClient
+
+    client = QdrantClient(":memory:")
+    report = run(tmp_path, {"parse", "graph", "chunk", "index"}, embedder=FakeEmbedder(), client=client)
+    assert report.indexed == 2 and client.count("kb_tenant_a").count == 2
+    points = {p.payload["doc_id"]: p.payload for p in client.scroll("kb_tenant_a", with_payload=True)[0]}
+    assert points["old"]["status"] == "superseded" and points["old"]["valid_to_ord"] == date(2023, 6, 30).toordinal()
+    run(tmp_path, {"index"}, embedder=FakeEmbedder(), client=client)  # re-index replaces, never duplicates
+    assert client.count("kb_tenant_a").count == 2
+
+
+def test_index_before_chunk_explains(tmp_path):
+    from helpers import FakeEmbedder
+    from qdrant_client import QdrantClient
+
+    run(tmp_path, {"parse", "graph"})
+    with pytest.raises(StepUnavailable, match="chunk"):
+        run(tmp_path, {"index"}, embedder=FakeEmbedder(), client=QdrantClient(":memory:"))
 
 
 def test_unknown_step_rejected(tmp_path):

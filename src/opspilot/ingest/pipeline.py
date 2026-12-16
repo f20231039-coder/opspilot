@@ -1,4 +1,4 @@
-"""Ingest pipeline for one tenant: fetch -> parse -> graph -> chunk (-> index, from K6).
+"""Ingest pipeline for one tenant: fetch -> parse -> graph -> chunk -> index.
 
 Steps always run in that order, whatever order they are asked in. Each step reads what the
 previous one saved under data/<tenant>/, so any step can be re-run on its own.
@@ -40,6 +40,7 @@ class IngestReport:
     edges: int = 0
     unresolved: int = 0
     chunks: int = 0
+    indexed: int = 0
 
 
 def _adapters(cfg: TenantConfig, settings: Settings, registry: Mapping) -> list[SourceAdapter]:
@@ -54,12 +55,11 @@ def _adapters(cfg: TenantConfig, settings: Settings, registry: Mapping) -> list[
 
 def run_ingest(tenant: str, *, steps: set[str], refresh: bool = False, settings: Settings | None = None,
                tenants: Mapping[str, TenantConfig] | None = None,
-               adapters: Mapping | None = None) -> IngestReport:
+               adapters: Mapping | None = None, embedder=None, client=None) -> IngestReport:
+    """`embedder` and `client` (Qdrant) are built from settings when the index step needs them."""
     unknown = set(steps) - set(STEP_ORDER)
     if unknown:
         raise ValueError(f"unknown step(s) {sorted(unknown)}; steps are {', '.join(STEP_ORDER)}")
-    if "index" in steps:
-        raise StepUnavailable("the index step is built in K6 (embeddings and Qdrant)")
     if adapters is None:
         from opspilot.ingest.adapters import ADAPTERS
 
@@ -106,8 +106,32 @@ def run_ingest(tenant: str, *, steps: set[str], refresh: bool = False, settings:
                 chunks = [c for d in docs if d.doc_id in parsed for c in chunk_document(d, parsed[d.doc_id])]
                 store.save_chunks(chunks)
                 report.chunks = len(chunks)
+            elif step == "index":
+                report.indexed = _index(store, settings, embedder, client)
     report.documents = len(docs) if docs is not None else len(store.load_documents())
     return report
+
+
+def _index(store, settings: Settings, embedder, client) -> int:
+    from opspilot.knowledge.qdrant_store import delete_tenant, index_chunks, open_client
+
+    chunks = store.load_chunks()
+    if not chunks or not store.graph_path.exists():
+        raise StepUnavailable(f"no chunks or graph for {store.tenant}; run the graph and chunk steps first")
+    graph = VersionGraph.load(store.graph_path)
+    docs = {d: graph.document(d) for d in {c.doc_id for c in chunks}}  # with validity and status
+    if embedder is None:
+        from opspilot.knowledge.embed import embedder_from_settings
+
+        embedder = embedder_from_settings(settings)
+    owned = client is None
+    client = client or open_client(settings)
+    try:
+        delete_tenant(client, store.tenant)  # a full rebuild: chunks of dropped documents must not linger
+        return index_chunks(client, embedder, store.tenant, [(c, docs[c.doc_id]) for c in chunks])
+    finally:
+        if owned:
+            client.close()
 
 
 def _load_parsed(store) -> tuple[list, dict[str, ParsedDoc]]:
