@@ -99,6 +99,11 @@ class DefaultNaming:
         )
 
 
+def _family(doc_id: str) -> str:
+    """'x@2025-09-15' -> 'x': versions of one document share a family; only explicit edges link them."""
+    return doc_id.split("@", 1)[0]
+
+
 def _ref_key(ref: str) -> str:
     return re.sub(r"\s+", "", ref).lower()
 
@@ -167,6 +172,8 @@ class VersionGraph:
             if source is None:
                 graph._g.add_node(edge.source_doc, doc=naming.stub(edge.source_doc, edge, None))
             target = index.resolve(edge, set(graph._g.nodes))
+            if target is not None and not edge.target_doc and _family(target) == _family(edge.source_doc):
+                target = None  # matched another version of the source itself: the row names a different doc
             if target is None:
                 target = naming.stub_id(edge)
                 if target not in graph._g:

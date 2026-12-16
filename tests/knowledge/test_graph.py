@@ -98,3 +98,18 @@ def test_save_load_keeps_calendar_dates(tmp_path):
     h = VersionGraph.load(tmp_path / "graph.json")
     assert h.validity(V1.doc_id) == g.validity(V1.doc_id)
     assert h.document(V1.doc_id).status_version == "2.0"
+
+
+def test_a_version_never_closes_another_version_of_itself_by_title():
+    # The Sept version of a direction lists an older circular it repeals; that row's title normalises to
+    # the direction's own title, so title matching would point it at the current version.
+    old = doc("md_pa@2025-09-15", title="Regulation of Payment Aggregator", issue_date=date(2025, 9, 15))
+    new = doc("md_pa", title="Regulation of Payment Aggregator", issue_date=date(2025, 9, 15))  # same title key
+    g = VersionGraph.build([old, new], [
+        raw(source_doc=old.doc_id, type="repeals", target_title="Regulation of Payment Aggregator",
+            effective_date=date(2025, 9, 15)),
+        raw(source_doc=new.doc_id, type="supersedes", target_doc=old.doc_id, effective_date=date(2026, 11, 11)),
+    ], CAL)
+    assert g.validity(new.doc_id)[1:] == (None, "current")
+    assert g.validity(old.doc_id)[1:] == (date(2026, 11, 11), "superseded")  # explicit version history still links
+    assert len(g.unresolved()) == 1  # the repealed circular becomes a stub of its own
