@@ -33,14 +33,14 @@ def test_page_id():
 
 def test_pa_repeal_section_edges():
     edges = repeal_section_edges(html("md_12896.html"), PA)
-    targets = {e.target_page_id for e in edges}
+    targets = {e.target_key for e in edges}
     # para 19 items a-c, para 20 inline links, Annexure-3 table
-    assert {6107, 8030, 10037, 5379, 6166, 6176, 11822, 12050, 12561} <= targets
+    assert {f"page:{n}" for n in (6107, 8030, 10037, 5379, 6166, 6176, 11822, 12050, 12561)} <= targets
     assert len(edges) == len(targets)  # no duplicates
     assert all(e.type == "repeals" and e.method == "official_list" and e.confidence == 1.0
-               and e.source_doc == "rbi_dpss_2025-26_141" and e.effective_date == date(2025, 9, 15)
+               and e.source_doc == "rbi_dpss_2025-26_141" and e.tenant == PA.tenant and e.effective_date == date(2025, 9, 15)
                for e in edges)
-    annex = next(e for e in edges if e.target_page_id == 11822)
+    annex = next(e for e in edges if e.target_key == "page:11822")
     assert annex.target_ref == "DPSS.CO.PD.No.1810/02.14.008/2019-20"
 
 
@@ -49,16 +49,16 @@ def test_circular_without_repeal_section_has_no_edges():
 
 
 def test_withdrawn_dor_consolidation_rows():
-    edges = withdrawn_dor_edges(html("withdrawn_dor.html"), fetched=FETCHED)
+    edges = withdrawn_dor_edges(html("withdrawn_dor.html"), tenant="tenant_b", fetched=FETCHED)
     kyc = [e for e in edges if e.target_ref == "DBR.AML.BC.No.81/14.01.001/2015-16"]
     assert kyc and all(e.source_doc == "rbi_2025-26_100" and e.type == "withdraws"
                        and e.effective_date == date(2025, 11, 28) for e in kyc)
     old = next(e for e in edges if e.target_ref == "ACD.No.1096/BS.C.55-44")
-    assert old.target_page_id is None and old.effective_date == date(2025, 11, 28)
+    assert old.target_key is None and old.effective_date == date(2025, 11, 28)
 
 
 def test_withdrawn_dor_rows_on_or_after_consolidation_have_observed_date_only():
-    edges = withdrawn_dor_edges(html("withdrawn_dor.html"), fetched=FETCHED)
+    edges = withdrawn_dor_edges(html("withdrawn_dor.html"), tenant="tenant_b", fetched=FETCHED)
     later = [e for e in edges if e.target_ref and e.target_ref.startswith(("DOR.CRE.REC.402", "RBI/DOR/2025-26/269"))]
     assert len(later) == 2
     assert all(e.effective_date is None and e.observed_date == FETCHED for e in later)

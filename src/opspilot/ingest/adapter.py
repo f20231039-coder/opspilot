@@ -10,6 +10,8 @@ from opspilot.common.contracts import Document
 from opspilot.ingest.corpus import TenantStore
 from opspilot.ingest.listing import CrawlReport
 from opspilot.ingest.parse.blocks import ParsedDoc
+from opspilot.knowledge.version_graph.calendar import VersionCalendar
+from opspilot.knowledge.version_graph.graph import TargetNaming
 from opspilot.knowledge.version_graph.raw_edges import RawEdge
 
 
@@ -40,4 +42,12 @@ class SourceAdapter(Protocol):
 
     def edges(self, docs: list[Document], parsed: dict[str, ParsedDoc]) -> list[RawEdge]:
         """Version-graph edges this source states (official lists first)."""
+        ...
+
+    def calendar(self) -> VersionCalendar:
+        """Release labels -> dates for this source (empty for date-only sources)."""
+        ...
+
+    def naming(self) -> TargetNaming:
+        """How this source names and finds documents known only by reference."""
         ...

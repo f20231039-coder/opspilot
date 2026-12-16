@@ -62,7 +62,8 @@ def _link_edges(node: LexborNode, source: Document, evidence: str) -> list[RawEd
             continue
         label = _text(a)
         edges.append(RawEdge(
-            source_doc=source.doc_id, type=EdgeType.repeals, target_page_id=pid,
+            tenant=source.tenant, source_doc=source.doc_id, type=EdgeType.repeals,
+            target_key=f"page:{pid}",
             target_ref=_ref_or_none(label), target_title=label or None,
             effective_date=source.issue_date, evidence_text=evidence[:400],
             method=EdgeMethod.official_list, confidence=1.0,
@@ -97,7 +98,7 @@ def repeal_section_edges(page_html: str, source: Document) -> list[RawEdge]:
 
 
 def withdrawn_dor_edges(
-    page_html: str, *, fetched: date,
+    page_html: str, *, tenant: str, fetched: date,
     consolidation_doc: str = CONSOLIDATION_DOC, consolidation_date: date = CONSOLIDATION_DATE,
 ) -> list[RawEdge]:
     """Rows: S No | Circular Number | Title | Date (the circular's own date).
@@ -117,10 +118,11 @@ def withdrawn_dor_edges(
         pid = page_id(link.attributes.get("href") or "") if link is not None else None
         in_annex = row_date is not None and row_date < consolidation_date
         edges.append(RawEdge(
+            tenant=tenant,
             source_doc=consolidation_doc if in_annex else DOR_LIST_DOC,
             type=EdgeType.withdraws,
             target_ref=_ref_or_none(number) or number,
-            target_page_id=pid,
+            target_key=f"page:{pid}" if pid is not None else None,
             target_title=title or None,
             effective_date=consolidation_date if in_annex else None,
             observed_date=None if in_annex else fetched,
@@ -153,7 +155,8 @@ def modification_annex_edges(parsed: ParsedDoc, source: Document) -> list[RawEdg
             if not current_title:
                 continue
             edges.append(RawEdge(
-                source_doc=source.doc_id, type=EdgeType.amends, target_title=current_title,
+                tenant=source.tenant, source_doc=source.doc_id, type=EdgeType.amends,
+                target_title=current_title,
                 target_para=para, effective_date=source.issue_date,
                 evidence_text=" | ".join(cells)[:400], method=EdgeMethod.official_list,
                 confidence=1.0,
@@ -165,7 +168,7 @@ def _dedupe(edges: list[RawEdge]) -> list[RawEdge]:
     seen: set[tuple] = set()
     out = []
     for e in edges:
-        key = (e.source_doc, e.type, e.target_page_id or e.target_ref or e.target_title, e.target_para)
+        key = (e.source_doc, e.type, e.target_key or e.target_ref or e.target_title, e.target_para)
         if key not in seen:
             seen.add(key)
             out.append(e)

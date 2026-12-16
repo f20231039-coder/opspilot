@@ -19,7 +19,7 @@ def version_edges(metas: list[Document]) -> list[RawEdge]:
         group.sort(key=version_date_of)
         for older, newer in itertools.pairwise(group):
             edges.append(RawEdge(
-                source_doc=newer.doc_id, type=EdgeType.supersedes, target_doc=older.doc_id,
+                tenant=newer.tenant, source_doc=newer.doc_id, type=EdgeType.supersedes, target_doc=older.doc_id,
                 effective_date=version_date_of(newer),
                 evidence_text=f"RBI version history: {newer.title}",
                 method=EdgeMethod.official_list, confidence=1.0,

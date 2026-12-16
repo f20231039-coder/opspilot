@@ -34,7 +34,8 @@ def text_edges(parsed: ParsedDoc, source: Document) -> list[RawEdge]:
                 if current is not None and _STRENGTH.get(edge_type, 1) <= _STRENGTH.get(current.type, 1):
                     continue
                 best[ref.normalized] = RawEdge(
-                    source_doc=source.doc_id, type=edge_type, target_ref=ref.normalized,
+                    tenant=source.tenant, source_doc=source.doc_id, type=edge_type,
+                    target_ref=ref.normalized,
                     effective_date=source.issue_date if edge_type is not EdgeType.references else None,
                     evidence_text=sentence[:400], method=EdgeMethod.regex, confidence=CONFIDENCE,
                 )

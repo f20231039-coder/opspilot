@@ -36,24 +36,26 @@ def run_fixture_pipeline(data_dir: Path, monkeypatch) -> dict:
 
 def summarise(data_dir: Path) -> dict:
     from opspilot.ingest.adapters.rbi_slice.crawler import decode_html
+    from opspilot.ingest.adapters.rbi_slice.naming import RbiNaming
     from opspilot.ingest.adapters.rbi_slice.official_lists import (
         modification_annex_edges,
         repeal_section_edges,
         withdrawn_dor_edges,
     )
     from opspilot.ingest.adapters.rbi_slice.text_edges import text_edges
+    from opspilot.ingest.adapters.rbi_slice.versions import version_edges
     from opspilot.ingest.chunk.paragraph_chunker import chunk_document
     from opspilot.ingest.corpus import TenantStore
     from opspilot.ingest.manifest import Manifest
-    from opspilot.knowledge.version_graph.store import AmendmentGraph
-    from opspilot.knowledge.version_graph.versions import version_edges
+    from opspilot.knowledge.version_graph.calendar import VersionCalendar
+    from opspilot.knowledge.version_graph.graph import VersionGraph
 
     store = TenantStore(data_dir, "tenant_b")
     metas = store.load_documents()
     raw_by_sha = {r.sha256: store.resolve(r.local_path) for r in Manifest(store.manifest_path).records()}
     edges = list(version_edges(metas))
     edges += withdrawn_dor_edges((FIXTURES / "rbi" / "withdrawn_dor.html").read_text(encoding="utf-8"),
-                                 fetched=FETCHED)
+                                 tenant="tenant_b", fetched=FETCHED)
     chunks = []
     for meta in metas:
         if meta.provenance == "metadata_only":
@@ -62,7 +64,7 @@ def summarise(data_dir: Path) -> dict:
         html = decode_html(raw_by_sha[meta.sha256].read_bytes())
         edges += repeal_section_edges(html, meta) + modification_annex_edges(parsed, meta) + text_edges(parsed, meta)
         chunks += chunk_document(meta, parsed)
-    graph = AmendmentGraph.build(metas, edges)
+    graph = VersionGraph.build(metas, edges, VersionCalendar("tenant_b", {}), naming=RbiNaming())
 
     def iso(d):
         return d.isoformat() if d else None

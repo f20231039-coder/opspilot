@@ -2,19 +2,21 @@ from datetime import date
 
 from helpers import make_doc
 
+from opspilot.knowledge.version_graph.calendar import VersionCalendar
+from opspilot.knowledge.version_graph.graph import VersionGraph
 from opspilot.knowledge.version_graph.raw_edges import RawEdge
-from opspilot.knowledge.version_graph.store import AmendmentGraph
 
 D = date(2025, 11, 28)
 OLD = make_doc(doc_id="old", issue_date=date(2016, 2, 25), refs=["RBI/2015-16/1"])
 NEW = make_doc(doc_id="new", issue_date=D, refs=["RBI/2025-26/101"])
+CAL = VersionCalendar("tenant_b", {})
 
 
 def build(**kw):
-    e = {"source_doc": "new", "type": "repeals", "target_ref": "RBI/2015-16/1", "effective_date": D,
+    e = {"tenant": "tenant_b", "source_doc": "new", "type": "repeals", "target_ref": "RBI/2015-16/1", "effective_date": D,
              "evidence_text": "x", "method": "official_list", "confidence": 1.0}
     e.update(kw)
-    return AmendmentGraph.build([OLD, NEW], [RawEdge(**e)])
+    return VersionGraph.build([OLD, NEW], [RawEdge(**e)], CAL)
 
 
 def test_validity():  # repealed on D: valid the day before, invalid from D on
@@ -39,14 +41,20 @@ def test_withdrawn_unknown_date_valid_until_observed():
 
 
 def test_earliest_closing_edge_wins():
-    g = AmendmentGraph.build([OLD, NEW, make_doc(doc_id="later", issue_date=date(2026, 3, 1))], [
-        RawEdge(source_doc="later", type="withdraws", target_ref="RBI/2015-16/1", effective_date=date(2026, 3, 1),
+    g = VersionGraph.build([OLD, NEW, make_doc(doc_id="later", issue_date=date(2026, 3, 1))], [
+        RawEdge(tenant="tenant_b", source_doc="later", type="withdraws", target_ref="RBI/2015-16/1", effective_date=date(2026, 3, 1),
                 evidence_text="x", method="official_list", confidence=1.0),
-        RawEdge(source_doc="new", type="repeals", target_ref="RBI/2015-16/1", effective_date=D,
-                evidence_text="x", method="official_list", confidence=1.0)])
+        RawEdge(tenant="tenant_b", source_doc="new", type="repeals", target_ref="RBI/2015-16/1", effective_date=D,
+                evidence_text="x", method="official_list", confidence=1.0)], CAL)
     assert g.validity("old")[1] == D and g.validity("old")[2] == "superseded"
 
 
 def test_amended_status():
     g = build(type="amends", target_para="6.1")
     assert g.validity("old") == (date(2016, 2, 25), None, "amended")
+
+
+def test_boundary_as_of_equals_valid_to_is_invalid():  # Review Focus 2
+    g = build()
+    valid_to = g.validity("old")[1]
+    assert not g.is_valid("old", valid_to) and g.is_valid("old", date.fromordinal(valid_to.toordinal() - 1))
