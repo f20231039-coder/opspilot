@@ -2,9 +2,10 @@ from datetime import date
 
 from helpers import FIXTURES, make_doc
 
+from opspilot.ingest.adapters.rbi_slice.html_parser import parse_rbi_html
+from opspilot.ingest.adapters.rbi_slice.numbering import number_blocks
 from opspilot.ingest.adapters.rbi_slice.text_edges import text_edges
-from opspilot.ingest.parse.blocks import ParsedDoc, number_blocks
-from opspilot.ingest.parse.html_parser import parse_rbi_html
+from opspilot.ingest.parse.blocks import ParsedDoc, build_blocks
 
 FIX = FIXTURES / "rbi"
 C101 = make_doc(doc_id="rbi_2025-26_101", issue_date=date(2025, 11, 28),
@@ -12,8 +13,8 @@ C101 = make_doc(doc_id="rbi_2025-26_101", issue_date=date(2025, 11, 28),
 
 
 def doc(*paras):
-    return ParsedDoc(source_sha256="x", ok=True, failure_reason=None, used_ocr=False,
-                     blocks=number_blocks([("para", p, None) for p in paras]))
+    return ParsedDoc(source_sha256="x", title="", ok=True, failure_reason=None, used_ocr=False,
+                     blocks=number_blocks(build_blocks([("text", p, None) for p in paras])))
 
 
 def test_repeal_sentence_in_circular_101():

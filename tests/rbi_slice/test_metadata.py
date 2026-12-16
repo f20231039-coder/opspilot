@@ -3,6 +3,7 @@ from datetime import UTC, date, datetime
 import pytest
 from helpers import FIXTURES, make_doc
 
+from opspilot.ingest.adapters.rbi_slice.html_parser import parse_rbi_html
 from opspilot.ingest.adapters.rbi_slice.metadata import (
     classify,
     dedupe,
@@ -12,7 +13,6 @@ from opspilot.ingest.adapters.rbi_slice.metadata import (
 )
 from opspilot.ingest.listing import Listing
 from opspilot.ingest.manifest import FetchRecord
-from opspilot.ingest.parse.html_parser import parse_rbi_html
 
 FIX = FIXTURES / "rbi"
 

@@ -15,8 +15,9 @@ from selectolax.lexbor import LexborHTMLParser, LexborNode
 
 from opspilot.common.contracts import Document, EdgeMethod, EdgeType
 from opspilot.ingest.adapters.rbi_slice.metadata import parse_date
+from opspilot.ingest.adapters.rbi_slice.numbering import detect_para_id
 from opspilot.ingest.adapters.rbi_slice.ref_number import extract_ref_numbers
-from opspilot.ingest.parse.blocks import ParsedDoc, detect_para_id
+from opspilot.ingest.parse.blocks import ParsedDoc
 from opspilot.knowledge.version_graph.raw_edges import RawEdge
 
 _PAGES = ("notificationuser.aspx", "fs_notification.aspx", "bs_viewmasdirections.aspx",

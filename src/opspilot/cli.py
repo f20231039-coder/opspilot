@@ -61,7 +61,8 @@ def crawl(
 @app.command()
 def parse() -> None:
     """Parse every downloaded document, extract metadata, write data/metadata.parquet."""
-    from opspilot.ingest.parse.docling_parser import parse_file, release_models
+    from opspilot.ingest.adapters.rbi_slice.parse import parse_file
+    from opspilot.ingest.parse.docling_parser import release_models
 
     store = _store()
     topics = load_sources()["rbi"]["topics"]

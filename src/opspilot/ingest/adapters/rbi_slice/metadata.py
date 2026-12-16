@@ -94,9 +94,7 @@ def extract_metadata(parsed: ParsedDoc, rec: FetchRecord, topics: list[str]) -> 
             addressees += [a.strip() for a in b.text.split(" / ") if a.strip()]
 
     subject = next((b.text for b in parsed.blocks if b.kind == "heading"), rec.title) or rec.title
-    languages = {b.language for b in parsed.blocks}
-    language = "mixed" if "mixed" in languages or {"en", "hi"} <= languages else (
-        "hi" if languages == {"hi"} else "en")
+    language = parsed.language
 
     version_date = None
     for text in (rec.version_label or "", subject, rec.title):

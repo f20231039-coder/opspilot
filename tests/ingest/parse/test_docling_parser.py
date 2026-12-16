@@ -1,40 +1,20 @@
-from reportlab.lib.pagesizes import A4
-from reportlab.pdfgen import canvas
+from pdf_helpers import make_pdf
 
-from opspilot.ingest.parse.docling_parser import parse_file
-
-
-def make_pdf(path, lines):
-    c = canvas.Canvas(str(path), pagesize=A4)
-    y = 780
-    for line in lines:
-        c.drawString(72, y, line)
-        y -= 40
-    c.showPage()
-    c.save()
-    return path
+from opspilot.ingest.parse.docling_parser import parse_pdf
 
 
-def test_numbered_pdf_keeps_paragraph_ids(tmp_path):
+def test_pdf_text_becomes_blocks_without_source_specific_anchors(tmp_path):
     pdf = make_pdf(tmp_path / "c.pdf", [
         "Compliance with Know Your Customer norms",
         "1. The Reserve Bank has repealed the Master Direction with immediate effect.",
-        "2. All references to the said Master Direction shall be read as references to the new Directions.",
     ])
-    doc = parse_file(pdf, ocr=False)
-    assert doc.ok
-    assert {"1", "2"} <= {b.para_id for b in doc.blocks if b.para_id}
+    doc = parse_pdf(pdf, ocr=False)
+    assert doc.ok and len(doc.source_sha256) == 64
+    assert any("repealed the Master Direction" in b.text for b in doc.blocks)
+    assert all(b.anchor is None for b in doc.blocks)  # numbering is the adapter's job
 
 
 def test_empty_text_marks_failure(tmp_path):  # Review Focus 4
-    doc = parse_file(make_pdf(tmp_path / "blank.pdf", []), ocr=False)
+    doc = parse_pdf(make_pdf(tmp_path / "blank.pdf", []), ocr=False)
     assert doc.ok is False and doc.failure_reason == "no_text"
     assert doc.blocks == []
-
-
-def test_html_file_goes_to_html_parser(tmp_path):
-    p = tmp_path / "x.html"
-    p.write_text('<table class="tablebg"><tr><td><p>1. First paragraph of the circular.</p></td></tr></table>',
-                 encoding="utf-8")
-    doc = parse_file(p)
-    assert doc.ok and doc.blocks[0].para_id == "1"

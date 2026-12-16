@@ -4,11 +4,13 @@ import re
 
 from selectolax.lexbor import LexborHTMLParser, LexborNode
 
-from opspilot.ingest.parse.blocks import BlockKind, ParsedDoc, number_blocks
+from opspilot.ingest.adapters.rbi_slice.numbering import number_blocks
+from opspilot.ingest.parse.blocks import Item, ParsedDoc, build_blocks
 
 _CONTAINERS = {"div", "span", "td", "th", "tr", "tbody", "thead", "ul", "ol", "center",
                "font", "blockquote", "section", "article", "b", "strong", "i", "em", "u"}
 _SKIP_TEXT = ("Previous Versions",)
+HEAD_CLASS_LEVEL = 2  # <p class="head"> section headings sit under the page title
 
 
 def _text(node: LexborNode) -> str:
@@ -27,21 +29,25 @@ def table_to_markdown(table: LexborNode) -> str:
     return "\n".join(rows)
 
 
-def _walk(node: LexborNode, out: list[tuple[BlockKind, str, int | None]]) -> None:
+def _walk(node: LexborNode, out: list[Item]) -> None:
     for child in node.iter():
         tag = child.tag
         if tag == "table":
             md = table_to_markdown(child)
             if md:
-                out.append(("table", md, None))
+                out.append(Item("table", md))
         elif tag in {"p", "h1", "h2", "h3", "h4", "h5", "h6"}:
             text = _text(child)
             if not text or any(s in text for s in _SKIP_TEXT):
                 continue
-            heading = tag.startswith("h") or "head" in (child.attributes.get("class") or "")
-            out.append(("heading" if heading else "para", text, None))
+            if tag.startswith("h"):
+                out.append(Item("heading", text, level=int(tag[1])))
+            elif "head" in (child.attributes.get("class") or ""):
+                out.append(Item("heading", text, level=HEAD_CLASS_LEVEL))
+            else:
+                out.append(Item("text", text))
         elif tag == "li":
-            out.append(("list_item", _text(child), None))
+            out.append(Item("list", _text(child)))
         elif tag in _CONTAINERS:
             _walk(child, out)
 
@@ -50,11 +56,11 @@ def parse_rbi_html(html: str, *, source_sha256: str) -> ParsedDoc:
     tree = LexborHTMLParser(html)
     tables = tree.css("table.tablebg")
     if not tables:
-        return ParsedDoc(source_sha256=source_sha256, blocks=[], ok=False,
+        return ParsedDoc(source_sha256=source_sha256, title="", blocks=[], ok=False,
                          failure_reason="no_document_table", used_ocr=False)
     root = max(tables, key=lambda t: len(t.text(strip=True)))
     content = root.css_first("table.td")
-    items: list[tuple[BlockKind, str, int | None]] = []
+    items: list[Item] = []
     if content is not None:
         for cell in content.css("td"):
             if _same(_owner_table(cell), content):
@@ -63,8 +69,9 @@ def parse_rbi_html(html: str, *, source_sha256: str) -> ParsedDoc:
         for cell in root.css("td"):
             if _same(_owner_table(cell), root):
                 _walk(cell, items)
-    blocks = number_blocks(items)
-    return ParsedDoc(source_sha256=source_sha256, blocks=blocks, ok=bool(blocks),
+    blocks = number_blocks(build_blocks(items))
+    title = next((b.text for b in blocks if b.kind == "heading"), "")
+    return ParsedDoc(source_sha256=source_sha256, title=title, blocks=blocks, ok=bool(blocks),
                      failure_reason=None if blocks else "no_text", used_ocr=False)
 
 

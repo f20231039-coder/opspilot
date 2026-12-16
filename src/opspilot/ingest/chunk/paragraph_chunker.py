@@ -48,9 +48,9 @@ def _groups(blocks: list[Block]) -> list[_Group]:
             continue  # headings are context, not content
         if block.kind == "table":
             groups.append(_Group(last_para, "table", [block]))
-        elif block.para_id is not None:
-            last_para = block.para_id
-            groups.append(_Group(block.para_id, "para", [block]))
+        elif block.anchor is not None:
+            last_para = block.anchor
+            groups.append(_Group(block.anchor, "para", [block]))
         elif groups and groups[-1].kind == "para":
             groups[-1].blocks.append(block)
         else:

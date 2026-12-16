@@ -2,13 +2,13 @@ from datetime import date
 
 from helpers import FIXTURES, make_doc
 
+from opspilot.ingest.adapters.rbi_slice.html_parser import parse_rbi_html
 from opspilot.ingest.adapters.rbi_slice.official_lists import (
     modification_annex_edges,
     page_id,
     repeal_section_edges,
     withdrawn_dor_edges,
 )
-from opspilot.ingest.parse.html_parser import parse_rbi_html
 
 FIX = FIXTURES / "rbi"
 FETCHED = date(2026, 12, 15)

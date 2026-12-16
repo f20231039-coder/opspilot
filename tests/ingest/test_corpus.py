@@ -5,8 +5,9 @@ from opspilot.ingest.parse.blocks import Block, ParsedDoc
 
 
 def parsed_doc() -> ParsedDoc:
-    return ParsedDoc(source_sha256="s", ok=True, failure_reason=None, used_ocr=False,
-                     blocks=[Block(kind="para", text="1. Hi", para_id="1", page=None, language="en")])
+    return ParsedDoc(source_sha256="s", title="t", ok=True, failure_reason=None, used_ocr=False,
+                     blocks=[Block(kind="text", text="1. Hi", level=None, section_path=["Intro"], anchor="1",
+                                   page=None, language="en")])
 
 
 def test_documents_round_trip(tmp_path):
