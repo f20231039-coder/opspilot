@@ -10,7 +10,7 @@ import yaml
 from opspilot.common.config import CrawlerSettings, get_settings
 from opspilot.ingest.adapters.rbi_slice.crawler import crawl_rbi, topic_of
 from opspilot.ingest.adapters.rbi_slice.metadata import dedupe, extract_metadata
-from opspilot.ingest.corpus import load_metas, save_metas, save_parsed
+from opspilot.ingest.corpus import TenantStore
 from opspilot.ingest.manifest import Manifest
 from opspilot.ingest.polite_session import MissingContact, PoliteSession
 
@@ -26,8 +26,11 @@ def make_session(settings: CrawlerSettings) -> PoliteSession:
     return PoliteSession(settings)
 
 
-def _data_dir() -> Path:
-    return get_settings().data_dir
+RBI_TENANT = "tenant_b"  # replaced by configs/tenants.yaml in F6
+
+
+def _store() -> TenantStore:
+    return TenantStore(get_settings().data_dir, RBI_TENANT)
 
 
 @app.command()
@@ -47,10 +50,9 @@ def crawl(
     except MissingContact as e:
         typer.echo(str(e))
         raise typer.Exit(2) from e
-    data = _data_dir()
-    manifest = Manifest(data / "manifest.parquet")
-    report = crawl_rbi(session, manifest, load_sources()["rbi"], raw_dir=data / "raw",
-                       refresh=refresh)
+    store = _store()
+    manifest = Manifest(store.manifest_path)
+    report = crawl_rbi(session, manifest, load_sources()["rbi"], store=store, refresh=refresh)
     typer.echo(f"fetched {report.fetched}, skipped {report.skipped}, failed {len(report.failed)}")
     for url, reason in report.failed:
         typer.echo(f"  FAILED {url}: {reason}")
@@ -61,14 +63,14 @@ def parse() -> None:
     """Parse every downloaded document, extract metadata, write data/metadata.parquet."""
     from opspilot.ingest.parse.docling_parser import parse_file, release_models
 
-    data = _data_dir()
+    store = _store()
     topics = load_sources()["rbi"]["topics"]
-    manifest = Manifest(data / "manifest.parquet")
+    manifest = Manifest(store.manifest_path)
     parsed_by_sha, metas, failures = {}, [], []
     try:
         for rec in manifest.records():
             try:
-                doc = parse_file(data / rec.local_path)
+                doc = parse_file(store.resolve(rec.local_path))
             except FileNotFoundError:
                 failures.append({"url": rec.url, "title": rec.title, "reason": "missing_raw"})
                 continue
@@ -85,18 +87,18 @@ def parse() -> None:
         release_models()
     metas = dedupe(metas)
     for meta in metas:
-        save_parsed(meta.doc_id, parsed_by_sha[meta.sha256], data_dir=data)
-    save_metas(metas, data_dir=data)
-    (data / "parse_failures.json").write_text(json.dumps(failures, indent=2), encoding="utf-8")
+        store.save_parsed(meta.doc_id, parsed_by_sha[meta.sha256])
+    store.save_documents(metas)
+    (store.root / "parse_failures.json").write_text(json.dumps(failures, indent=2), encoding="utf-8")
     typer.echo(f"parsed {len(metas)} documents, {len(failures)} failures")
 
 
 @app.command()
 def stats() -> None:
     """Print and save corpus statistics (data/stats.json)."""
-    data = _data_dir()
-    metas = load_metas(data_dir=data)
-    failures_path = data / "parse_failures.json"
+    store = _store()
+    metas = store.load_documents()
+    failures_path = store.root / "parse_failures.json"
     failures = json.loads(failures_path.read_text(encoding="utf-8")) if failures_path.exists() else []
     refs = {r for m in metas for r in m.refs}
     result = {
@@ -109,7 +111,7 @@ def stats() -> None:
         "parse_failures": failures,
         "missing_must_have": [r for r in load_sources()["rbi"].get("must_have", {}) if r not in refs],
     }
-    (data / "stats.json").write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
+    (store.root / "stats.json").write_text(json.dumps(result, indent=2, default=str), encoding="utf-8")
     typer.echo(json.dumps(result, indent=2, default=str))
 
 

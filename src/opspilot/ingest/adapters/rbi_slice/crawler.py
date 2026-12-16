@@ -9,20 +9,19 @@ import hashlib
 import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
-from pathlib import Path
 from urllib.parse import urlencode, urljoin, urlsplit
 
 import httpx
 from selectolax.lexbor import LexborHTMLParser as HTMLParser
 
 from opspilot.ingest.adapters.rbi_slice.ref_number import extract_ref_numbers
+from opspilot.ingest.corpus import TenantStore
 from opspilot.ingest.listing import CrawlReport, Listing
 from opspilot.ingest.manifest import FetchRecord, Manifest
 from opspilot.ingest.polite_session import HostNotAllowed, PoliteSession, RobotsDisallowed
 
 SAVE_EVERY = 5  # manifest checkpoint interval (fetches)
 
-TENANT = "tenant_b"  # wired from tenants.yaml when the adapter is built (Phase F, F7)
 ADAPTER = "rbi_slice"
 
 
@@ -114,7 +113,7 @@ def topic_of(title: str, topics: dict[str, list[str]]) -> list[str]:
 
 
 def crawl_rbi(
-    session: PoliteSession, manifest: Manifest, sources: dict, *, raw_dir: Path,
+    session: PoliteSession, manifest: Manifest, sources: dict, *, store: TenantStore,
     refresh: bool = False,
 ) -> CrawlReport:
     """Fetch every payments Master Direction (+ previous versions) and the must-have circulars.
@@ -152,7 +151,7 @@ def crawl_rbi(
             if known is not None and not (refresh and version_label is None):
                 report.skipped += 1
                 # A previous run may have stored the page but failed on its version list.
-                stored_path = raw_dir.parent / known.local_path
+                stored_path = store.resolve(known.local_path)
                 if version_label is None and stored_path.exists():
                     stored = parse_circular_page(decode_html(stored_path.read_bytes()), url)
                     queue += _versions(session, stored, allowed, report)
@@ -163,7 +162,7 @@ def crawl_rbi(
             except (httpx.HTTPError, RobotsDisallowed, HostNotAllowed, ValueError) as e:
                 report.failed.append((url, str(e)))
                 continue
-            if not _store(manifest, raw_dir, url, resp, page.title or hint, listing_url,
+            if not _store(manifest, store, url, resp, page.title or hint, listing_url,
                           version_label):
                 report.skipped += 1  # refreshed, unchanged
             else:
@@ -190,10 +189,10 @@ def _versions(session: PoliteSession, page: CircularPage, allowed: set[str],
     return [(v_url, label, label) for label, v_url in versions]
 
 
-def _store(manifest: Manifest, raw_dir: Path, url: str, resp: httpx.Response,
+def _store(manifest: Manifest, store: TenantStore, url: str, resp: httpx.Response,
            title: str, source_page: str, version_label: str | None = None) -> bool:
     sha = hashlib.sha256(resp.content).hexdigest()
-    path = raw_dir / "RBI" / f"{sha[:16]}.html"
+    path = store.raw_dir(ADAPTER) / f"{sha[:16]}.html"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(resp.content)
     return manifest.add(FetchRecord(
@@ -202,8 +201,8 @@ def _store(manifest: Manifest, raw_dir: Path, url: str, resp: httpx.Response,
         fetched_at=datetime.now(UTC),
         sha256=sha,
         content_type=resp.headers.get("content-type", "text/html"),
-        local_path=path.relative_to(raw_dir.parent).as_posix(),  # portable: relative to data dir
-        tenant=TENANT,
+        local_path=store.relative(path),  # portable: POSIX, relative to the tenant root
+        tenant=store.tenant,
         adapter=ADAPTER,
         source_page=source_page,
         provenance="official",

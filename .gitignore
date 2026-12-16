@@ -1,6 +1,8 @@
 # data (corpus is rebuilt with `make crawl`; only the manifest is committed)
 data/*
-!data/manifest.parquet
+!data/*/
+data/*/*
+!data/*/manifest.parquet
 # secrets
 .env
 # python

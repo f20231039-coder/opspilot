@@ -8,7 +8,7 @@ T2 = datetime(2026, 12, 10, tzinfo=UTC)
 
 def rec(url="u", sha="a", fetched_at=T1) -> FetchRecord:
     return FetchRecord(url=url, final_url=url, fetched_at=fetched_at, sha256=sha,
-                       content_type="application/pdf", local_path=f"data/raw/RBI/{sha}.pdf",
+                       content_type="application/pdf", local_path=f"raw/rbi_slice/{sha}.pdf",
                        tenant="tenant_b", adapter="rbi_slice", source_page="p", provenance="official", http_status=200,
                        title="t")
 
@@ -19,6 +19,7 @@ def test_add_and_reload(tmp_path):
     m.save()
     reloaded = Manifest(tmp_path / "manifest.parquet").latest("u")
     assert reloaded.sha256 == "a" and reloaded.fetched_at == T1
+    assert reloaded.tenant == "tenant_b" and reloaded.adapter == "rbi_slice"
 
 
 def test_identical_refetch_is_noop(tmp_path):

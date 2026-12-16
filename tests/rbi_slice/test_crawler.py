@@ -12,6 +12,7 @@ from opspilot.ingest.adapters.rbi_slice.crawler import (
     parse_previous_versions,
     topic_of,
 )
+from opspilot.ingest.corpus import TenantStore
 from opspilot.ingest.manifest import Manifest
 
 FIX = FIXTURES / "rbi"
@@ -99,16 +100,18 @@ SOURCES = {
 def test_crawl_stores_pages_and_is_resumable(tmp_path):
     session, _, _ = make_session(_fixture_server)
     manifest = Manifest(tmp_path / "manifest.parquet")
-    first = crawl_rbi(session, manifest, SOURCES, raw_dir=tmp_path / "raw")
+    first = crawl_rbi(session, manifest, SOURCES, store=TenantStore(tmp_path, "tenant_b"))
     assert first.fetched > 0 and not first.failed
     titles = [r.title for r in manifest.records()]
     assert "Compliance with Know Your Customer (KYC) norms" in titles  # must-have fetched
-    # review I-5: paths are POSIX and relative to the data dir, so the manifest is portable
-    assert all(r.local_path.startswith("raw/RBI/") and "\\" not in r.local_path
-               and (tmp_path / r.local_path).exists() for r in manifest.records())
+    # review I-5: paths are POSIX and relative to the tenant root, so the manifest is portable
+    root = tmp_path / "tenant_b"
+    assert all(r.local_path.startswith("raw/rbi_slice/") and "\\" not in r.local_path
+               and (root / r.local_path).exists() and r.tenant == "tenant_b" and r.adapter == "rbi_slice"
+               for r in manifest.records())
 
     rows = len(manifest.records())
-    second = crawl_rbi(session, manifest, SOURCES, raw_dir=tmp_path / "raw")
+    second = crawl_rbi(session, manifest, SOURCES, store=TenantStore(tmp_path, "tenant_b"))
     assert second.fetched == 0 and second.skipped > 0
     assert len(manifest.records()) == rows
 
@@ -116,7 +119,7 @@ def test_crawl_stores_pages_and_is_resumable(tmp_path):
 def test_crawl_rejects_other_hosts(tmp_path):
     session, _, seen = make_session(_fixture_server)
     sources = dict(SOURCES, must_have={"X": "https://example.com/fake.html"})
-    report = crawl_rbi(session, Manifest(tmp_path / "m.parquet"), sources, raw_dir=tmp_path / "raw")
+    report = crawl_rbi(session, Manifest(tmp_path / "m.parquet"), sources, store=TenantStore(tmp_path, "tenant_b"))
     assert ("https://example.com/fake.html", "host not allowed") in report.failed
     assert not any(r.url.host == "example.com" for r in seen)
 
@@ -124,7 +127,7 @@ def test_crawl_rejects_other_hosts(tmp_path):
 def test_archived_versions_keep_their_version_label(tmp_path):
     session, _, _ = make_session(_fixture_server)
     manifest = Manifest(tmp_path / "manifest.parquet")
-    crawl_rbi(session, manifest, SOURCES, raw_dir=tmp_path / "raw")
+    crawl_rbi(session, manifest, SOURCES, store=TenantStore(tmp_path, "tenant_b"))
     archived = manifest.latest("https://www.rbi.org.in/Scripts/NotificationPreVersion.aspx?id=12896&Histid=361")
     assert archived.version_label == "Updated as on Sep 15, 2025"
     live = manifest.latest("https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12896")
@@ -148,7 +151,7 @@ def test_interrupted_crawl_keeps_completed_rows(tmp_path):  # review I-3a
     session, _, _ = make_session(flaky)
     path = tmp_path / "manifest.parquet"
     try:
-        crawl_rbi(session, Manifest(path), SOURCES, raw_dir=tmp_path / "raw")
+        crawl_rbi(session, Manifest(path), SOURCES, store=TenantStore(tmp_path, "tenant_b"))
     except Interrupted:
         pass
     assert len(Manifest(path).records()) >= 3  # pages fetched before the interruption survive
@@ -161,16 +164,16 @@ def test_resume_discovers_versions_missed_last_time(tmp_path):  # review I-3b
         return _fixture_server(request)
 
     manifest = Manifest(tmp_path / "manifest.parquet")
-    crawl_rbi(make_session(versions_down, max_retries=0)[0], manifest, SOURCES, raw_dir=tmp_path / "raw")
+    crawl_rbi(make_session(versions_down, max_retries=0)[0], manifest, SOURCES, store=TenantStore(tmp_path, "tenant_b"))
     assert not any("Histid" in r.url for r in manifest.records())
 
-    crawl_rbi(make_session(_fixture_server)[0], manifest, SOURCES, raw_dir=tmp_path / "raw")
+    crawl_rbi(make_session(_fixture_server)[0], manifest, SOURCES, store=TenantStore(tmp_path, "tenant_b"))
     assert any("Histid=361" in r.url for r in manifest.records())
 
 
 def test_refresh_refetches_master_directions_and_keeps_old_version(tmp_path):  # review I-7
     manifest = Manifest(tmp_path / "manifest.parquet")
-    crawl_rbi(make_session(_fixture_server)[0], manifest, SOURCES, raw_dir=tmp_path / "raw")
+    crawl_rbi(make_session(_fixture_server)[0], manifest, SOURCES, store=TenantStore(tmp_path, "tenant_b"))
     pa = "https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12896"
 
     def updated(request):
@@ -179,9 +182,9 @@ def test_refresh_refetches_master_directions_and_keeps_old_version(tmp_path):  #
             return httpx.Response(200, content=resp.content + b"<!-- updated in place -->")
         return resp
 
-    crawl_rbi(make_session(updated)[0], manifest, SOURCES, raw_dir=tmp_path / "raw")
+    crawl_rbi(make_session(updated)[0], manifest, SOURCES, store=TenantStore(tmp_path, "tenant_b"))
     assert len(manifest.versions(pa)) == 1  # plain resume does not re-fetch
-    report = crawl_rbi(make_session(updated)[0], manifest, SOURCES, raw_dir=tmp_path / "raw", refresh=True)
+    report = crawl_rbi(make_session(updated)[0], manifest, SOURCES, store=TenantStore(tmp_path, "tenant_b"), refresh=True)
     assert len(manifest.versions(pa)) == 2 and report.fetched >= 1
     archived = "https://www.rbi.org.in/Scripts/NotificationPreVersion.aspx?id=12896&Histid=361"
     assert len(manifest.versions(archived)) == 1  # archived versions never change: not re-fetched

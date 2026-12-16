@@ -43,13 +43,14 @@ def summarise(data_dir: Path) -> dict:
     )
     from opspilot.ingest.adapters.rbi_slice.text_edges import text_edges
     from opspilot.ingest.chunk.paragraph_chunker import chunk_document
-    from opspilot.ingest.corpus import load_metas, load_parsed
+    from opspilot.ingest.corpus import TenantStore
     from opspilot.ingest.manifest import Manifest
     from opspilot.knowledge.version_graph.store import AmendmentGraph
     from opspilot.knowledge.version_graph.versions import version_edges
 
-    metas = load_metas(data_dir=data_dir)
-    raw_by_sha = {r.sha256: data_dir / r.local_path for r in Manifest(data_dir / "manifest.parquet").records()}
+    store = TenantStore(data_dir, "tenant_b")
+    metas = store.load_documents()
+    raw_by_sha = {r.sha256: store.resolve(r.local_path) for r in Manifest(store.manifest_path).records()}
     edges = list(version_edges(metas))
     edges += withdrawn_dor_edges((FIXTURES / "rbi" / "withdrawn_dor.html").read_text(encoding="utf-8"),
                                  fetched=FETCHED)
@@ -57,7 +58,7 @@ def summarise(data_dir: Path) -> dict:
     for meta in metas:
         if meta.provenance == "metadata_only":
             continue
-        parsed = load_parsed(meta.doc_id, data_dir=data_dir)
+        parsed = store.load_parsed(meta.doc_id)
         html = decode_html(raw_by_sha[meta.sha256].read_bytes())
         edges += repeal_section_edges(html, meta) + modification_annex_edges(parsed, meta) + text_edges(parsed, meta)
         chunks += chunk_document(meta, parsed)

@@ -8,7 +8,7 @@ from typer.testing import CliRunner
 
 from opspilot import cli
 from opspilot.common.config import get_settings
-from opspilot.ingest.corpus import load_metas, load_parsed
+from opspilot.ingest.corpus import TenantStore
 
 FIX = FIXTURES / "rbi"
 PAGES = {
@@ -44,10 +44,10 @@ def test_pipeline_on_fixtures(data_dir):
         result = runner.invoke(cli.app, [cmd])
         assert result.exit_code == 0, (cmd, result.output)
 
-    stats = json.loads((data_dir / "stats.json").read_text())
+    stats = json.loads((data_dir / "tenant_b" / "stats.json").read_text())
     assert stats["docs_by_source"]["RBI"] > 0
     assert stats["missing_must_have"] == []
-    metas = load_metas(data_dir=data_dir)
+    metas = TenantStore(data_dir, "tenant_b").load_documents()
     by_id = {m.doc_id: m for m in metas}
     assert {"rbi_2025-26_100", "rbi_2025-26_101", "rbi_dpss_2025-26_141",
             "rbi_dpss_2025-26_141@2025-09-15"} <= set(by_id)  # review I-1: archive is the older one
@@ -56,7 +56,7 @@ def test_pipeline_on_fixtures(data_dir):
     failed = {f["url"] for f in stats["parse_failures"]}
     for m in metas:
         if m.provenance != "metadata_only" and m.source_url not in failed:
-            assert load_parsed(m.doc_id, data_dir=data_dir).ok
+            assert TenantStore(data_dir, "tenant_b").load_parsed(m.doc_id).ok
 
 
 def test_crawl_without_contact_explains(tmp_path, monkeypatch):
@@ -78,13 +78,13 @@ def test_parse_records_bad_files_and_continues(data_dir):  # review I-5
 
     runner = CliRunner()
     assert runner.invoke(cli.app, ["crawl"]).exit_code == 0
-    by_path = {r.local_path: r for r in Manifest(data_dir / "manifest.parquet").records()}
+    by_path = {r.local_path: r for r in Manifest(data_dir / "tenant_b" / "manifest.parquet").records()}
     records = list(by_path.values())  # identical fixture pages share one content-addressed file
-    (data_dir / records[0].local_path).unlink()                       # e.g. fresh clone, no raw/
-    (data_dir / records[1].local_path).write_bytes(b"\x00garbage")     # unreadable content
+    (data_dir / "tenant_b" / records[0].local_path).unlink()                       # e.g. fresh clone, no raw/
+    (data_dir / "tenant_b" / records[1].local_path).write_bytes(b"\x00garbage")     # unreadable content
     result = runner.invoke(cli.app, ["parse"])
     assert result.exit_code == 0, result.output
-    reasons = {f["url"]: f["reason"] for f in json.loads((data_dir / "parse_failures.json").read_text())}
+    reasons = {f["url"]: f["reason"] for f in json.loads((data_dir / "tenant_b" / "parse_failures.json").read_text())}
     assert reasons[records[0].url] == "missing_raw"
     assert records[1].url in reasons
-    assert load_metas(data_dir=data_dir)  # the rest still parsed
+    assert TenantStore(data_dir, "tenant_b").load_documents()  # the rest still parsed

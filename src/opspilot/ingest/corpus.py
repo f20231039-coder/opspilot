@@ -1,42 +1,71 @@
-"""On-disk corpus store: data/metadata.parquet and data/parsed/<doc_id>.json."""
+"""On-disk store for one tenant's corpus.
 
+    data/<tenant>/
+        raw/<adapter>/...        downloaded source files
+        manifest.parquet         one row per fetched (url, sha256)
+        documents.parquet        Document metadata
+        parsed/<doc_id>.json     parsed blocks
+
+Tenants never share a file. Paths stored in the manifest are relative to the tenant root.
+"""
+
+from dataclasses import dataclass
 from pathlib import Path
 
 import polars as pl
 
-from opspilot.common.config import get_settings
 from opspilot.common.contracts import Document
 from opspilot.ingest.parse.blocks import ParsedDoc
 
 
-def _dir(data_dir: Path | None) -> Path:
-    return Path(data_dir) if data_dir is not None else get_settings().data_dir
+@dataclass(frozen=True)
+class TenantStore:
+    data_dir: Path
+    tenant: str
 
+    @property
+    def root(self) -> Path:
+        return Path(self.data_dir) / self.tenant
 
-def save_metas(metas: list[Document], *, data_dir: Path | None = None) -> None:
-    path = _dir(data_dir) / "metadata.parquet"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    rows = [{"json": m.model_dump_json()} for m in metas]
-    pl.DataFrame(rows, schema={"json": pl.Utf8}).write_parquet(path)
+    def raw_dir(self, adapter: str) -> Path:
+        return self.root / "raw" / adapter
 
+    @property
+    def manifest_path(self) -> Path:
+        return self.root / "manifest.parquet"
 
-def load_metas(*, data_dir: Path | None = None) -> list[Document]:
-    path = _dir(data_dir) / "metadata.parquet"
-    if not path.exists():
-        return []
-    return [Document.model_validate_json(j) for j in pl.read_parquet(path)["json"]]
+    @property
+    def documents_path(self) -> Path:
+        return self.root / "documents.parquet"
 
+    @property
+    def parsed_dir(self) -> Path:
+        return self.root / "parsed"
 
-def _parsed_path(doc_id: str, data_dir: Path | None) -> Path:
-    safe = doc_id.replace("@", "__")
-    return _dir(data_dir) / "parsed" / f"{safe}.json"
+    def resolve(self, local_path: str) -> Path:
+        """A manifest `local_path` (relative, POSIX) as an absolute path."""
+        return self.root / local_path
 
+    def relative(self, path: Path) -> str:
+        return path.relative_to(self.root).as_posix()
 
-def save_parsed(doc_id: str, doc: ParsedDoc, *, data_dir: Path | None = None) -> None:
-    path = _parsed_path(doc_id, data_dir)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(doc.model_dump_json(), encoding="utf-8")
+    def save_documents(self, docs: list[Document]) -> None:
+        self.root.mkdir(parents=True, exist_ok=True)
+        rows = [{"json": d.model_dump_json()} for d in docs]
+        pl.DataFrame(rows, schema={"json": pl.Utf8}).write_parquet(self.documents_path)
 
+    def load_documents(self) -> list[Document]:
+        if not self.documents_path.exists():
+            return []
+        return [Document.model_validate_json(j) for j in pl.read_parquet(self.documents_path)["json"]]
 
-def load_parsed(doc_id: str, *, data_dir: Path | None = None) -> ParsedDoc:
-    return ParsedDoc.model_validate_json(_parsed_path(doc_id, data_dir).read_text(encoding="utf-8"))
+    def _parsed_path(self, doc_id: str) -> Path:
+        return self.parsed_dir / f"{doc_id.replace('@', '__')}.json"
+
+    def save_parsed(self, doc_id: str, doc: ParsedDoc) -> None:
+        path = self._parsed_path(doc_id)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(doc.model_dump_json(), encoding="utf-8")
+
+    def load_parsed(self, doc_id: str) -> ParsedDoc:
+        return ParsedDoc.model_validate_json(self._parsed_path(doc_id).read_text(encoding="utf-8"))
