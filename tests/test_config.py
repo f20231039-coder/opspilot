@@ -11,14 +11,15 @@ def test_defaults(tmp_path, monkeypatch):
     assert s.retrieval.candidates == 30 and s.retrieval.rewrite_limit == 2
 
 
-def test_defaults_are_free(tmp_path, monkeypatch):
-    # Free-only rule: local Ollama models and Qdrant embedded mode by default.
+def test_defaults_use_gemini_primary_and_no_paid_default(tmp_path, monkeypatch):
+    # Free-first: Gemini free tier for small/strong; Bedrock (paid) only when configured.
     monkeypatch.chdir(tmp_path)
     s = Settings()
-    assert s.models.strong.startswith("ollama:")
-    assert s.models.small.startswith("ollama:")
-    assert s.models.judge.startswith("ollama:")
-    assert s.models.judge.split(":")[1] != s.models.strong.split(":")[1]  # judge from another family
+    assert s.models.small.startswith("google_genai:")
+    assert s.models.strong.startswith("google_genai:")
+    assert s.models.fallback is None
+    assert s.models.judge is None
+    assert s.models.max_cost_usd_per_run == 0.05
     assert s.qdrant_url is None  # no server needed
     assert s.qdrant_path == tmp_path.joinpath("data", "qdrant").relative_to(tmp_path)
 

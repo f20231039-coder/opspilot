@@ -22,11 +22,19 @@ class CrawlerSettings(BaseModel):
 
 
 class ModelSettings(BaseModel):
-    # Free-only: local Ollama models by default ("provider:model" for LangChain's
-    # init_chat_model). A free API tier can be set in configs/settings.yaml instead.
-    strong: str = "ollama:qwen3:8b"
-    small: str = "ollama:qwen3:4b"
-    judge: str = "ollama:llama3.1:8b"  # different family from the answer models
+    """LLM roles as LangChain `init_chat_model` ids ("provider:model").
+
+    Free-first: Gemini free tier for the small and strong roles; `fallback` (Bedrock,
+    paid) is used only when configured; `judge` must be a different model family.
+    """
+
+    small: str = "google_genai:gemini-flash-lite-latest"
+    strong: str = "google_genai:gemini-flash-latest"
+    fallback: str | None = None
+    judge: str | None = None
+    requests_per_minute: dict[str, int] = {}  # model id -> RPM limit (free-tier quotas)
+    max_cost_usd_per_run: float = 0.05
+    prices: dict[str, tuple[float, float]] = {}  # model id -> (USD per 1M input, per 1M output)
 
 
 class RetrievalSettings(BaseModel):
