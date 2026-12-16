@@ -2,7 +2,7 @@
 
 Headings carry a level; every block carries the heading path it sits under. Anchors are
 filled by whoever knows the source's addressing scheme (heading slugs for Markdown,
-paragraph numbers for RBI documents).
+paragraph numbers for numbered regulations).
 """
 
 import re
