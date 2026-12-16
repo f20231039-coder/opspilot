@@ -2,12 +2,16 @@
 data_dir: data
 qdrant_path: data/qdrant   # Qdrant embedded mode (free, no server); set qdrant_url to use a server instead
 models:                    # LangChain init_chat_model ids; pinned in Week 0 (W0.2)
-  small: google_genai:gemini-flash-lite-latest
-  strong: google_genai:gemini-flash-latest
+  small: google_genai:gemini-3.5-flash-lite   # pinned 2026-12-16: free tier, ~4.6 s
+  strong: google_genai:gemini-3.6-flash       # pinned 2026-12-16: free tier, ~8 s (3.7/3.8 overloaded at the time)
   fallback: null           # Bedrock (paid, cost-capped) once AWS enables it, e.g. bedrock_converse:<model id>
   judge: null              # decided before Phase 4; must be a different family than Gemini
   max_cost_usd_per_run: 0.05
-  requests_per_minute: {}  # model id -> free-tier RPM, filled in W0.2
+  timeout_s: 120            # free-tier Gemini can take 40 s+ at peak load
+  max_retries: 2
+  requests_per_minute:     # conservative until the AI Studio rate-limit page is checked
+    google_genai:gemini-3.5-flash-lite: 10
+    google_genai:gemini-3.6-flash: 5
   prices: {}               # model id -> [USD per 1M input, per 1M output]
 crawler:
   min_delay_s: 3.0

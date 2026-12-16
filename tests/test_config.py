@@ -20,6 +20,7 @@ def test_defaults_use_gemini_primary_and_no_paid_default(tmp_path, monkeypatch):
     assert s.models.fallback is None
     assert s.models.judge is None
     assert s.models.max_cost_usd_per_run == 0.05
+    assert s.models.timeout_s == 120 and s.models.max_retries == 2  # Gemini free tier is slow at peak
     assert s.qdrant_url is None  # no server needed
     assert s.qdrant_path == tmp_path.joinpath("data", "qdrant").relative_to(tmp_path)
 

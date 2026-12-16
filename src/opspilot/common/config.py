@@ -34,6 +34,8 @@ class ModelSettings(BaseModel):
     judge: str | None = None
     requests_per_minute: dict[str, int] = {}  # model id -> RPM limit (free-tier quotas)
     max_cost_usd_per_run: float = 0.05
+    timeout_s: float = 120  # free-tier Gemini can take 40 s+ at peak load
+    max_retries: int = 2
     prices: dict[str, tuple[float, float]] = {}  # model id -> (USD per 1M input, per 1M output)
 
 

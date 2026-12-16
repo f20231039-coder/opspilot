@@ -98,3 +98,18 @@ def test_rate_limiter_shared_per_model_id():
 def test_ai_message_type_passthrough(monkeypatch):
     monkeypatch.setattr(llm, "build_model", lambda model_id, s: FakeListChatModel(responses=["z"]))
     assert isinstance(llm.get_chat_model("strong", settings=settings_with()).invoke("x"), AIMessage)
+
+
+def test_build_model_passes_timeout_and_retries(monkeypatch):
+    seen = {}
+
+    def fake_init(model_id, **kwargs):
+        seen.update(kwargs, model_id=model_id)
+        return FakeListChatModel(responses=["x"])
+
+    from langchain import chat_models
+
+    monkeypatch.setattr(chat_models, "init_chat_model", fake_init)
+    llm.build_model("google_genai:s", settings_with())
+    assert seen["model_id"] == "google_genai:s"
+    assert seen["timeout"] == 120 and seen["max_retries"] == 2

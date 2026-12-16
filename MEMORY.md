@@ -61,7 +61,9 @@ It is the author's flagship project. Its versioned-knowledge module serves two c
 | 2026-12-16 | Tenant A = Pydantic docs + Olist (Kaggle) company DB; Tenant B = RBI slice | Real versioned docs + real data; second domain |
 | 2026-12-16 | Golden set, scenarios, attacks drafted with an AI model; report states it | Author's choice |
 | 2026-12-16 | Rework, don't patch: Phase F rebuilds foundations to generic contracts before new features | Wrong basics would block the goal later |
-| _open_ | Judge model (different family) | Before Phase 4 |
+| 2026-12-16 | Pinned Gemini models: small = `gemini-3.5-flash-lite`, strong = `gemini-3.6-flash` (free tier, probed live). `gemini-3.7/3.8-flash` and `*-latest` aliases returned 503/504 "high demand"; `gemini-2.5-*` gone (404) | Newest models that answered reliably; pinned ids, not aliases |
+| 2026-12-16 | Gemini 3.x ignores `temperature` (fixed sampling) → eval runs are not fully deterministic; report variance | Provider behaviour |
+| _open_ | Judge model (different family; not Gemma/Gemini) | Before Phase 4; Bedrock once unlocked |
 | 2026-12-16 | Bedrock region = ap-southeast-2 (Sydney): the AWS Free-plan project is locked to this region (console: "Region Mumbai unavailable"); restricted IAM user `opspilot-bedrock` (invoke/list only) | Only allowed region; 40 text models incl. Nova, Mistral, Qwen, gpt-oss, DeepSeek, Gemma |
 | 2026-12-16 | AWS account is on the Free plan ($100 credits, ~100 days, ends ~2027-03-26); no cross-region inference → use plain regional model ids | Account facts |
 | _blocked_ | Bedrock invocation returns "ValidationException: Operation not allowed" for every model (account-level, new account); console playground fails the same way (account-level); support case opened 2026-12-16 (Account Activation → Bedrock Allowlisting) | Gemini covers everything until unlocked |

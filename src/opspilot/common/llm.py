@@ -71,7 +71,9 @@ def build_model(model_id: str, settings: Settings) -> BaseChatModel:
     """Instantiate one provider model (patched in tests; never called offline)."""
     from langchain.chat_models import init_chat_model
 
-    return init_chat_model(model_id, temperature=0, rate_limiter=rate_limiter_for(model_id, settings))
+    return init_chat_model(model_id, temperature=0, timeout=settings.models.timeout_s,
+                           max_retries=settings.models.max_retries,
+                           rate_limiter=rate_limiter_for(model_id, settings))
 
 
 def get_chat_model(role: str, *, settings: Settings | None = None) -> BaseChatModel | Runnable:
