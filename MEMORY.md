@@ -88,6 +88,8 @@ It is the author's flagship project. Its versioned-knowledge module serves two c
 - Docker is optional: Qdrant runs in embedded mode. Install Docker Desktop (free for personal use) only for self-hosted Langfuse.
 - RBI PDFs (rbidocs.rbi.org.in) sit behind a JS bot challenge: HTML pages only, never bypass. npci.org.in robots.txt disallows all generic bots: NPCI is out.
 - Docling can segfault at interpreter exit on Windows: call `release_models()` after parsing (already done in the CLI and test conftest).
+- Gemini 3.x returns `AIMessage.content` as a list of blocks (with a thought signature): always read `.text`, never `.content`, for model output.
+- Free-tier Gemini latency swings from ~3 s to 40 s+ at peak; `models.timeout_s` = 120 and `max_retries` = 2 in settings.
 - _New gotchas for this project go here as they appear._
 
 ## 7. Current status
