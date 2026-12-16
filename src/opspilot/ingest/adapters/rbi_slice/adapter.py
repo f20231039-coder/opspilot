@@ -35,6 +35,7 @@ from opspilot.ingest.parse.blocks import ParsedDoc
 from opspilot.ingest.polite_session import HostNotAllowed, PoliteSession, RobotsDisallowed
 from opspilot.ingest.sources import load_sources  # noqa: F401 - re-exported for callers
 from opspilot.knowledge.version_graph.calendar import VersionCalendar
+from opspilot.knowledge.version_graph.changes import ApiChange
 from opspilot.knowledge.version_graph.raw_edges import RawEdge
 
 NAME = "rbi_slice"
@@ -138,6 +139,9 @@ class RbiAdapter:
                 edges += repeal_section_edges(decode_html(raw.read_bytes()), doc)
             edges += modification_annex_edges(parsed[doc.doc_id], doc) + text_edges(parsed[doc.doc_id], doc)
         return edges
+
+    def changes(self, ctx: FetchContext, docs: list[Document], parsed: dict[str, ParsedDoc]) -> list[ApiChange]:
+        return []  # regulations have no API
 
     def calendar(self, ctx: FetchContext) -> VersionCalendar:
         # RBI versions are dated ("Updated as on ..."), and ISO dates resolve without labels.

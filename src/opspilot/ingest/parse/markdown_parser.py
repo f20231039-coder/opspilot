@@ -59,6 +59,12 @@ def _split_front_matter(text: str) -> tuple[str, str | None]:
     return text, None  # unterminated: not front matter
 
 
+def _starts_block(line: str) -> bool:
+    s = line.strip()
+    return bool(_LIST.match(line) or _FENCE.match(line) or _HEADING.match(line) or s.startswith("|")
+                or _ADMONITION.match(s) or _SNIPPET in s)
+
+
 def _is_fence_close(line: str, fence: str) -> bool:
     s = line.strip()
     return len(s) >= len(fence) and set(s) == {fence[0]}
@@ -129,13 +135,11 @@ def _items(lines: list[str]) -> list[Item]:
             i += 1
         elif _LIST.match(line):
             flush()
-            base = len(line) - len(line.lstrip())
             parts = [stripped]
             i += 1
-            while i < len(lines):
+            while i < len(lines):  # indented or "lazy" (unindented) continuation lines
                 nxt = lines[i]
-                indent = len(nxt) - len(nxt.lstrip())
-                if not nxt.strip() or indent <= base or _LIST.match(nxt) or _FENCE.match(nxt):
+                if not nxt.strip() or _starts_block(nxt):
                     break
                 parts.append(nxt.strip())
                 i += 1

@@ -68,3 +68,14 @@ def test_empty_page_is_a_parse_failure_not_a_document(tmp_path):
     ids = [d.doc_id for d, _ in adapter.documents(ctx)]
     assert "pyd_2.x_empty" not in ids
     assert any(f["reason"] == "no_text" and f["title"].endswith("empty.md") for f in ctx.failures)
+
+
+def test_adapter_changes_and_edges_from_the_migration_guide(tmp_path):
+    adapter, ctx = fetched(tmp_path)
+    pairs = list(adapter.documents(ctx))
+    docs, parsed = [d for d, _ in pairs], {d.doc_id: p for d, p in pairs}
+    changes = {(c.old_symbol, c.new_symbol, c.change) for c in adapter.changes(ctx, docs, parsed)}
+    assert ("validator", "field_validator", "renamed") in changes and ("dict", "model_dump", "renamed") in changes
+    edges = {(e.target_doc, e.type) for e in adapter.edges(ctx, docs, parsed)}
+    assert ("pyd_1.10_usage_validators", "renamed_to") in edges
+    assert ("pyd_1.10_usage_models", "renamed_to") in edges  # `.dict()` is mentioned there

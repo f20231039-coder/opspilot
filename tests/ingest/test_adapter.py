@@ -21,6 +21,9 @@ class FakeAdapter:
     def edges(self, ctx, docs, parsed):
         return []
 
+    def changes(self, ctx, docs, parsed):
+        return []
+
     def calendar(self, ctx):
         return VersionCalendar(self.tenant, {})
 

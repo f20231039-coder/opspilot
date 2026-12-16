@@ -11,6 +11,7 @@ from opspilot.ingest.corpus import TenantStore
 from opspilot.ingest.listing import CrawlReport
 from opspilot.ingest.parse.blocks import ParsedDoc
 from opspilot.knowledge.version_graph.calendar import VersionCalendar
+from opspilot.knowledge.version_graph.changes import ApiChange
 from opspilot.knowledge.version_graph.graph import TargetNaming
 from opspilot.knowledge.version_graph.raw_edges import RawEdge
 
@@ -43,6 +44,10 @@ class SourceAdapter(Protocol):
 
     def edges(self, ctx: FetchContext, docs: list[Document], parsed: dict[str, ParsedDoc]) -> list[RawEdge]:
         """Version-graph edges this source states (official lists first). ctx gives the raw files."""
+        ...
+
+    def changes(self, ctx: FetchContext, docs: list[Document], parsed: dict[str, ParsedDoc]) -> list[ApiChange]:
+        """API changes between versions this source states (empty for sources without APIs)."""
         ...
 
     def calendar(self, ctx: FetchContext) -> VersionCalendar:

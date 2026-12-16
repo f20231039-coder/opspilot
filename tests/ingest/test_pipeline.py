@@ -43,6 +43,9 @@ class FakeAdapter:
                         effective_date=date(2023, 6, 30), evidence_text="x", method="official_list",
                         confidence=1.0)]
 
+    def changes(self, ctx, docs, parsed):
+        return []
+
     def calendar(self, ctx):
         return VersionCalendar(self.tenant, {})
 

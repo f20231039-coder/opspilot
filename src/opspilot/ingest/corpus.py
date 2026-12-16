@@ -6,6 +6,7 @@
         documents.parquet        Document metadata
         parsed/<doc_id>.json     parsed blocks
         graph.json               version graph
+        api_changes.json         API changes between versions
         chunks.parquet           chunks for the index
 
 Tenants never share a file. Paths stored in the manifest are relative to the tenant root.
@@ -18,6 +19,7 @@ import polars as pl
 
 from opspilot.common.contracts import Chunk, Document
 from opspilot.ingest.parse.blocks import ParsedDoc
+from opspilot.knowledge.version_graph.changes import ApiChange
 
 
 @dataclass(frozen=True)
@@ -43,6 +45,21 @@ class TenantStore:
     @property
     def graph_path(self) -> Path:
         return self.root / "graph.json"
+
+    @property
+    def changes_path(self) -> Path:
+        return self.root / "api_changes.json"
+
+    def save_changes(self, changes: list[ApiChange]) -> None:
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.changes_path.write_text("[" + ",".join(c.model_dump_json() for c in changes) + "]", encoding="utf-8")
+
+    def load_changes(self) -> list[ApiChange]:
+        if not self.changes_path.exists():
+            return []
+        import json
+
+        return [ApiChange.model_validate(c) for c in json.loads(self.changes_path.read_text(encoding="utf-8"))]
 
     @property
     def chunks_path(self) -> Path:

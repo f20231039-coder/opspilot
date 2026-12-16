@@ -111,6 +111,13 @@ def test_list_items_with_continuation():
     assert [b.text for b in items] == ["- first item continues here", "- second item"]
 
 
+def test_list_item_lazy_continuation_line():
+    d = parse_markdown("* `@root_validator` has been deprecated, and should be replaced with\n[`@model_validator`](x.md), which is new.\n* next\n")
+    assert [b.text for b in d.blocks] == [
+        "* `@root_validator` has been deprecated, and should be replaced with [`@model_validator`](x.md), which is new.",
+        "* next"]
+
+
 def test_code_fence_inside_admonition_stays_code():
     d = parse_markdown('!!! example\n    ```py\n    x = 1\n    ```\n')
     assert [b.kind for b in d.blocks] == ["text", "code"]

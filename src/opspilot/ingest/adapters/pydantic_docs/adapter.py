@@ -10,15 +10,21 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
-from opspilot.common.contracts import Document
+from opspilot.common.contracts import DocKind, Document
 from opspilot.ingest.adapter import FetchContext
 from opspilot.ingest.adapters.pydantic_docs.documents import version_documents
 from opspilot.ingest.adapters.pydantic_docs.fetch import GitError, clone_tag, describe
+from opspilot.ingest.adapters.pydantic_docs.migration import (
+    changes_to_edges,
+    extract_changes,
+    symbol_pages,
+)
 from opspilot.ingest.corpus import TenantStore
 from opspilot.ingest.listing import CrawlReport
 from opspilot.ingest.manifest import FetchRecord, Manifest
 from opspilot.ingest.parse.blocks import ParsedDoc
 from opspilot.knowledge.version_graph.calendar import VersionCalendar
+from opspilot.knowledge.version_graph.changes import ApiChange
 from opspilot.knowledge.version_graph.graph import DefaultNaming
 from opspilot.knowledge.version_graph.raw_edges import RawEdge
 
@@ -80,8 +86,14 @@ class PydanticDocsAdapter:
                 fetched_at=fetched.get(version["label"]), failures=ctx.failures)
 
     # ---------- graph ----------
+    def changes(self, ctx: FetchContext, docs: list[Document], parsed: dict[str, ParsedDoc]) -> list[ApiChange]:
+        guides = [d for d in docs if d.kind is DocKind.migration_guide and d.doc_id in parsed]
+        return [c for g in guides for c in extract_changes(parsed[g.doc_id], doc_id=g.doc_id, tenant=self.tenant)]
+
     def edges(self, ctx: FetchContext, docs: list[Document], parsed: dict[str, ParsedDoc]) -> list[RawEdge]:
-        return []  # K2-K4
+        old_label = self.sources["versions"][0]["label"]  # the version the migration guide migrates from
+        pages = symbol_pages(docs, parsed, version=old_label)
+        return changes_to_edges(self.changes(ctx, docs, parsed), pages)
 
     def calendar(self, ctx: FetchContext) -> VersionCalendar:
         releases = {version["label"]: describe(path).committed_at.date() for version, path in self._checkouts(ctx)}

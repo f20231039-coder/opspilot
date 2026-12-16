@@ -99,6 +99,7 @@ def run_ingest(tenant: str, *, steps: set[str], refresh: bool = False, settings:
                 naming = sources[0].naming(ctx) if sources else None
                 graph = VersionGraph.build(docs, edges, calendar, naming=naming)
                 graph.save(store.graph_path)
+                store.save_changes([c for adapter in sources for c in adapter.changes(ctx, docs, parsed)])
                 report.edges = graph.edge_count()
                 report.unresolved = len(graph.unresolved())
             elif step == "chunk":
