@@ -271,12 +271,12 @@ opspilot/
 Everything runs on free tiers or locally. Free-tier limits change: check them at sign-up and keep a local fallback.
 | Need | Free choice | Fallback |
 |---|---|---|
-| LLMs (small + strong) | A free API tier (e.g. Google Gemini API free tier or Groq free tier), chosen at Week 0 | Local models via Ollama |
-| LLM judge | A free model from a **different family** than the answer models | Local model via Ollama |
+| LLMs (small + strong) | **Google Gemini API free tier** | **Amazon Bedrock** on the author's existing AWS account (low-cost paid; per-run cost cap and budget alarm) |
+| LLM judge | A model from a **different family** than Gemini (decided before Phase 4; Bedrock recommended) | — |
 | Embeddings / reranker | BGE-M3 and bge-reranker-v2-m3, run locally (CPU is fine at this size) | — |
 | Vector DB | Qdrant **embedded mode** (`QdrantClient(path=...)`), no server needed | Qdrant Cloud free tier, or Docker (Docker Desktop is free for personal use) |
 | Tracing | Langfuse Cloud free Hobby tier | Self-hosted Langfuse in Docker |
-| Database | SQLite | — |
+| Database | SQLite; Tenant A data from the Olist Kaggle dataset (CC BY-NC-SA 4.0) + labelled synthetic tables | — |
 | Write connector | GitHub MCP server on a free sandbox repo | Local mock (also used in CI) |
 | Slack | Local mock MCP server | Free Slack test workspace |
 | Web search | Not used (search APIs are rarely free) | — |

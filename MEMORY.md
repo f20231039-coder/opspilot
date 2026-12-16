@@ -28,7 +28,7 @@ It is the author's flagship project. Its versioned-knowledge module serves two c
 | MCP | Client via `langchain-mcp-adapters`; servers via the official Python SDK (FastMCP) |
 | Vector DB | Qdrant embedded mode (hybrid dense + sparse), one collection per tenant |
 | Embeddings / reranker | BGE-M3 / bge-reranker |
-| LLM provider | **Free only**, not chosen yet (config uses "small" and "strong" models; Ollama fallback) |
+| LLM provider | Gemini free tier (primary) + Bedrock (fallback); ids pinned at Week 0 |
 | Tracing | Langfuse |
 | UI | Next.js + TypeScript on Node.js 26 LTS; FastAPI backend |
 | Tenants | A: "Orbit Labs" (SaaS, library docs) · B: "Kestrel Pay" (payments, RBI slice). Fictional names |
@@ -56,7 +56,15 @@ It is the author's flagship project. Its versioned-knowledge module serves two c
 | 2026-12-16 | OpsPilot is the author's only project; repo at `D:\RAG Project\OpsPilot`, package `opspilot` | One flagship |
 | 2026-12-16 | **Core scope:** supervisor + 3 agents (knowledge, data, action), 2 custom MCP servers + GitHub; no JWT/admin/cache/router/research agent in v1 (see TASKS.md) | Focus on LangGraph, LangChain, MCP, LLM skills; finishable in ~10–12 weeks |
 | 2026-12-16 | **Everything free:** free LLM API tier or Ollama, local BGE-M3 + reranker, Qdrant embedded mode, SQLite, Langfuse free tier, GitHub sandbox, Slack mocked | Hard requirement from the author |
-| _open_ | Which free LLM tier (small + strong) and which judge family | Decide at Week 0 |
+| 2026-12-16 | LLMs: Gemini free tier (primary) + Bedrock on the author's existing AWS account (fallback/strong), cost-capped | Free first; Bedrock covers quota gaps |
+| 2026-12-16 | Dev PC: i7-8650U, 16 GB RAM, no GPU → no local LLMs; embeddings/reranker on CPU | Measured on the machine |
+| 2026-12-16 | Tenant A = Pydantic docs + Olist (Kaggle) company DB; Tenant B = RBI slice | Real versioned docs + real data; second domain |
+| 2026-12-16 | Golden set, scenarios, attacks drafted with an AI model; report states it | Author's choice |
+| 2026-12-16 | Rework, don't patch: Phase F rebuilds foundations to generic contracts before new features | Wrong basics would block the goal later |
+| _open_ | Judge model (different family) | Before Phase 4 |
+| 2026-12-16 | Bedrock region = ap-southeast-2 (Sydney): the AWS Free-plan project is locked to this region (console: "Region Mumbai unavailable"); restricted IAM user `opspilot-bedrock` (invoke/list only) | Only allowed region; 40 text models incl. Nova, Mistral, Qwen, gpt-oss, DeepSeek, Gemma |
+| 2026-12-16 | AWS account is on the Free plan ($100 credits, ~100 days, ends ~2027-03-26); no cross-region inference → use plain regional model ids | Account facts |
+| _blocked_ | Bedrock invocation returns "ValidationException: Operation not allowed" for every model (account-level, new account); console playground fails the same way (account-level); support case opened 2026-12-16 (Account Activation → Bedrock Allowlisting) | Gemini covers everything until unlocked |
 | _open_ | Tenant A corpus final choice | Decide at Week 0 after license and migration-guide check |
 | _open_ | Auth approach beyond seeded demo users | Only if time; seeded users are enough for the demo |
 

@@ -1,6 +1,6 @@
 # TASKS: OpsPilot (core scope)
 
-Plan: about 10–12 weeks part-time. **Core scope** (decided 2026-12-16): the project shows LangGraph, LangChain, MCP and LLM engineering. Retrieval is reused, not extended. Platform padding (auth, admin, many tenants features) is cut.
+Plan: about 11 weeks part-time (detailed plan: `docs/plans/2026-12-16-opspilot.md`, kept local). **Core scope** (decided 2026-12-16): the project shows LangGraph, LangChain, MCP and LLM engineering. Retrieval is reused, not extended. Platform padding (auth, admin, many tenants features) is cut.
 **Everything must be free:** free-tier or local tools only (see ARCHITECTURE.md §7 "Free-only stack").
 
 Legend: `[ ]` todo · `[x]` done · **(M)** Must · **(S)** Should · **(C)** Could
@@ -12,14 +12,28 @@ Effort split to aim for: ~70% agents + MCP + LLM safety/eval · ~20% reusing ret
 ## Week 0: Setup and decisions
 - [x] **(M)** Repo `OpsPilot` with package `opspilot` in the ARCHITECTURE.md §6 layout
 - [x] **(M)** Base modules built with tests: polite crawler + manifest, HTML/Docling parsing, paragraph chunker, version graph (validity, version chains, replacements), RBI slice adapter (Tenant B)
-- [ ] **(M)** Choose the **free** LLM setup and name a "small" and a "strong" model in `settings.yaml` (options in ARCHITECTURE.md §7); the judge must be a different model family
-- [ ] **(M)** Confirm the Tenant A corpus (default: Pydantic v1 → v2 docs from its git repository); check license, robots.txt, migration guide, release notes; record in MEMORY.md
+- [ ] **(M)** LLM layer: **Gemini free tier** (small + strong) with **Bedrock** fallback on the author's AWS account; response cache, rate limits, per-run cost cap; pin model ids after listing what the accounts offer. Judge model decided before Phase 4 (different family)
+- [x] **(M)** Tenant A = Pydantic v1 → v2 docs (git, MIT) + Olist e-commerce dataset from Kaggle (CC BY-NC-SA) as the company DB; Tenant B = RBI slice (decided 2026-12-16)
 - [ ] **(M)** Set `OPSPILOT_CRAWLER__CONTACT` in `.env` and run the Tenant B RBI crawl once (KYC, PPI, PA + must-have list)
 - [ ] **(M)** Sandbox GitHub repo (free account) for issues; fine-grained token limited to that repo in `.env`
 - [ ] **(S)** Langfuse (free Cloud Hobby tier or self-hosted) connected to a LangGraph hello-world run
 - [ ] **(S)** CI skeleton on GitHub Actions (free for public repos): ruff + pytest
 
-**Done when:** a LangGraph hello-world calls the chosen free model and its run appears in Langfuse; the default test suite is green.
+**Done when:** a LangGraph hello-world calls Gemini (and Bedrock as fallback) and its run appears in Langfuse; the default test suite is green.
+
+---
+
+## Phase F (Week 1): Foundation rework (rework, don't patch)
+- [ ] **(M)** Generic tenant-aware contracts (Document, Chunk, Edge, Citation; deprecated/removed statuses; version edge types)
+- [ ] **(M)** Source-adapter protocol; tenant-scoped manifest and storage
+- [ ] **(M)** Generic parsing (section paths, markdown parser); RBI HTML parser moves into the RBI adapter
+- [ ] **(M)** Generic version graph with version calendar and API-change index
+- [ ] **(M)** One section-aware chunker for all corpora
+- [ ] **(M)** `tenants.yaml`, `TenantContext`, ingest pipeline and per-tenant CLI
+- [ ] **(M)** RBI refit as the Tenant B adapter, behaviour locked by a snapshot test
+- [ ] **(M)** Architecture test: the core has no domain or tenant knowledge
+
+**Done when:** all tests green, architecture test green, RBI pipeline unchanged on fixtures.
 
 ---
 
@@ -50,7 +64,7 @@ Effort split to aim for: ~70% agents + MCP + LLM safety/eval · ~20% reusing ret
 ### Week 4: Knowledge sub-graph and MCP servers
 - [ ] **(M)** Knowledge sub-graph (LangGraph): analyze → retrieve → rerank → resolve → grade → rewrite (≤ 2)
 - [ ] **(M)** `versioned-knowledge` MCP server (official MCP Python SDK): `ask`, `get_document`, `get_timeline`, `list_changes`
-- [ ] **(M)** Synthetic SQLite DB seed script (`make seed-db`), 3–4 tables per tenant
+- [ ] **(M)** Company DBs (`make seed-db`): Olist (Kaggle) + labelled `synthetic_` errors/deployments tables for Tenant A; synthetic payments tables for Tenant B
 - [ ] **(M)** `company-data` MCP server with SQL guard (`describe_schema`, `run_select`) + `test_sql_guard`
 - [ ] **(S)** Check both servers in MCP Inspector (free) and record a screenshot
 
