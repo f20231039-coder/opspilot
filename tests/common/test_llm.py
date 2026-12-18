@@ -185,3 +185,14 @@ def test_mantle_region_setting_overrides_aws_region(monkeypatch):
     s.models.mantle_region = "ap-south-1"
     model = llm.build_model("bedrock_mantle:qwen.q-instruct", s)
     assert str(model.openai_api_base) == "https://bedrock-mantle.ap-south-1.api.aws/v1"
+
+
+def test_a_run_can_have_its_own_cap():
+    s = settings_with()
+    assert llm.start_run(s).cap_usd == s.models.max_cost_usd_per_run
+    assert llm.start_run(s, cap_usd=0.5).cap_usd == 0.5
+
+
+def test_eval_runs_get_the_larger_eval_cap():
+    s = settings_with()
+    assert s.models.max_cost_usd_per_eval_run == 0.50 and s.models.max_cost_usd_per_run == 0.05

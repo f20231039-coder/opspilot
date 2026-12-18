@@ -76,7 +76,7 @@ def main(argv: list[str] | None = None) -> int:
     import argparse
 
     from opspilot.common.config import get_settings
-    from opspilot.common.llm import enable_llm_cache, get_chat_model
+    from opspilot.common.llm import enable_llm_cache, get_chat_model, start_run
     from opspilot.eval.golden import freeze, load_golden
     from opspilot.eval.metrics import compute_metrics
     from opspilot.eval.report import ORDER, ablation_markdown
@@ -105,6 +105,7 @@ def main(argv: list[str] | None = None) -> int:
     graphs = {t: VersionGraph.load(TenantStore(settings.data_dir, t).graph_path) for t in tenants}
     if not args.report_only:
         enable_llm_cache(settings.data_dir / "llm_cache.sqlite")
+        start_run(settings, cap_usd=settings.models.max_cost_usd_per_eval_run)
         client = open_client(settings)
         embedder = embedder_from_settings(settings)
         reranker = reranker_from_settings(settings)

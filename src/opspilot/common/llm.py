@@ -87,11 +87,12 @@ MANTLE_URL = "https://bedrock-mantle.{region}.api.aws/v1"
 _run: CostTracker | None = None
 
 
-def start_run(settings: Settings | None = None) -> CostTracker:
+def start_run(settings: Settings | None = None, *, cap_usd: float | None = None) -> CostTracker:
     """Begin a run: a fresh tracker that every model built from now on reports to."""
     global _run
     settings = settings or get_settings()
-    _run = CostTracker(settings.models.max_cost_usd_per_run, settings.models.prices)
+    cap = settings.models.max_cost_usd_per_run if cap_usd is None else cap_usd
+    _run = CostTracker(cap, settings.models.prices)
     return _run
 
 
