@@ -31,7 +31,7 @@ def load_prompt() -> str:
     return resources.files("opspilot.agents.prompts").joinpath("knowledge_answer.md").read_text(encoding="utf-8")
 
 
-def _evidence_block(evidence: ResolvedEvidence) -> str:
+def evidence_block(evidence: ResolvedEvidence) -> str:
     parts = []
     for i, r in enumerate(evidence.chunks, 1):
         d = r.document
@@ -50,7 +50,7 @@ def compose_answer(question: str, evidence: ResolvedEvidence, *, model, as_of: s
         return KnowledgeAnswer(answer=NO_EVIDENCE, citations=[], history=list(evidence.notes), abstained=True)
     history = "\n".join(f"- {n}" for n in evidence.notes) or "- none"
     user = (f"Question: {question}\nAs of: {as_of or 'latest'}\n\nHistory notes:\n{history}\n\n"
-            f"Evidence:\n{_evidence_block(evidence)}")
+            f"Evidence:\n{evidence_block(evidence)}")
     draft: _Draft = model.with_structured_output(_Draft).invoke([("system", load_prompt()), ("human", user)])
     by_id = {f"E{i}": r for i, r in enumerate(evidence.chunks, 1)}
     cited = [by_id[c] for c in dict.fromkeys(c.strip("[] ") for c in draft.cited) if c in by_id]
