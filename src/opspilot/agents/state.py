@@ -61,3 +61,5 @@ class RunState(TypedDict, total=False):
     stop: str | None        # why the run must stop early ("cost_cap"), if it must
     check_problems: list[str]  # why the last answer failed grounding/output checks (fed back to synthesize)
     abstain_reason: str | None
+    run_id: str              # one id per turn, written to every audit event
+    pending_action: str | None  # id of the proposal awaiting policy/approval, if any

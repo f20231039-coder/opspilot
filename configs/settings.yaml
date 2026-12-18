@@ -24,6 +24,8 @@ agents:
   max_steps: 8     # supervisor decisions per run, then synthesize
   sql_retries: 2   # data agent rewrites of rejected SQL
   synthesis_retries: 2   # after a failed grounding/output check, then abstain
+approvals:
+  allow_self_approval: false   # whoever triggered a run cannot approve its writes
 sql:
   max_rows: 200    # LIMIT enforced on model-written SQL
   timeout_s: 5.0

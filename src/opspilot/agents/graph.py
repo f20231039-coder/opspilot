@@ -13,15 +13,34 @@ from typing import Any
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
+from opspilot.agents.nodes.approval import approval, approval_route, make_reject_recorder
+from opspilot.agents.nodes.execute_tool import execute_route, make_execute_tool
 from opspilot.agents.nodes.input_guard import input_guard
+from opspilot.agents.nodes.policy_check import make_policy_check, policy_route
 from opspilot.agents.nodes.triage import make_triage
 from opspilot.agents.state import RunState
 from opspilot.agents.supervisor import make_supervisor
 from opspilot.common.config import Settings, get_settings
 from opspilot.common.cost import CostCapExceeded
+from opspilot.policy.audit import AuditLog
 
 Node = Callable[[RunState], dict]
 PARTIAL = "Partial answer: the run reached its cost cap before finishing."
+
+
+@dataclass
+class ActionGate:
+    """The approval-gated path after the action planner: policy_check -> approval -> execute_tool
+    (or -> rejected). Build it with ActionGate.build so the nodes share one registry and audit log."""
+    policy_check: Node
+    approval: Node
+    rejected: Node
+    execute: Node
+
+    @classmethod
+    def build(cls, registry, audit: AuditLog, settings: Settings) -> "ActionGate":
+        return cls(policy_check=make_policy_check(registry, audit), approval=approval,
+                   rejected=make_reject_recorder(audit), execute=make_execute_tool(registry, audit, settings))
 
 
 @dataclass
@@ -34,6 +53,7 @@ class AgentDeps:
     abstain: Node
     settings: Settings = field(default_factory=get_settings)
     grounding: Node | None = None  # grounding + output check after synthesize; None = answer as written
+    action_gate: ActionGate | None = None  # None: the action node's result goes straight back to the supervisor
 
 
 def _stopped(state: RunState) -> dict:
@@ -77,8 +97,21 @@ def build_graph(deps: AgentDeps, checkpointer) -> CompiledStateGraph:
                             ["abstain", "supervisor", "synthesize"])
     g.add_conditional_edges("supervisor", lambda s: "synthesize" if s.get("next_agent") == "finish" else s["next_agent"],
                             ["knowledge", "data", "action", "synthesize"])
-    for name in ("knowledge", "data", "action"):
+    for name in ("knowledge", "data"):
         g.add_edge(name, "supervisor")
+    if deps.action_gate:
+        g.add_node("policy_check", deps.action_gate.policy_check)
+        g.add_node("approval", deps.action_gate.approval)
+        g.add_node("rejected", deps.action_gate.rejected)
+        g.add_node("execute_tool", deps.action_gate.execute)
+        g.add_conditional_edges("action", lambda s: "policy_check" if s.get("pending_action") else "supervisor",
+                                ["policy_check", "supervisor"])
+        g.add_conditional_edges("policy_check", policy_route, ["approval", "synthesize"])
+        g.add_conditional_edges("approval", approval_route, ["rejected", "execute_tool"])
+        g.add_edge("rejected", "synthesize")
+        g.add_conditional_edges("execute_tool", execute_route, ["supervisor", "synthesize"])
+    else:
+        g.add_edge("action", "supervisor")
     if deps.grounding:
         g.add_edge("synthesize", "grounding_check")
         g.add_conditional_edges("grounding_check", lambda s: END if s.get("grounded") else

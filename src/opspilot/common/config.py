@@ -59,6 +59,10 @@ class SqlSettings(BaseModel):
     timeout_s: float = 5.0  # a query is aborted after this long
 
 
+class ApprovalSettings(BaseModel):
+    allow_self_approval: bool = False  # demo policy: whoever triggered a run cannot approve its writes
+
+
 class AgentSettings(BaseModel):
     max_steps: int = 8  # supervisor decisions per run; then synthesize
     sql_retries: int = 2  # data agent: rewrites of rejected SQL (strong model)
@@ -82,10 +86,15 @@ class Settings(BaseSettings):
     retrieval: RetrievalSettings = RetrievalSettings()
     sql: SqlSettings = SqlSettings()
     agents: AgentSettings = AgentSettings()
+    approvals: ApprovalSettings = ApprovalSettings()
 
     @property
     def qdrant_dir(self) -> Path:
         return self.qdrant_path if self.qdrant_path is not None else self.data_dir / "qdrant"
+
+    @property
+    def audit_path(self) -> Path:
+        return self.data_dir / "audit.jsonl"
 
     @classmethod
     def settings_customise_sources(

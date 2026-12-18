@@ -1,6 +1,7 @@
 """First node: attach who is asking, and flag text that tries to instruct the agents."""
 
 import re
+import uuid
 
 from opspilot.agents.state import RunState
 
@@ -29,4 +30,5 @@ def input_guard(state: RunState) -> dict:
     return {"tenant_id": ctx.tenant_id, "user_id": ctx.user_id, "role": ctx.role, "steps": 0, "retries": 0,
             "findings": dict(state.get("findings") or {}), "notes": [], "proposed_actions": [], "approvals": [],
             "stop": None, "check_problems": [], "abstain_reason": None, "answer": "", "citations": [],
+            "run_id": uuid.uuid4().hex, "pending_action": None,
             "needs_review": looks_like_injection(state["question"])}
