@@ -76,5 +76,8 @@ class GraphOracle:
     def is_valid(self, tenant: str, doc_id: str, as_of: date) -> bool:
         return doc_id not in self._ids[tenant] or self.graphs[tenant].is_valid(doc_id, as_of)
 
+    def as_of(self, tenant: str, raw: str | None) -> date:
+        return resolve_as_of(raw, self.graphs[tenant].calendar, earliest=None) or date.today()
+
     def replacements(self, tenant: str, doc_id: str, as_of: date) -> list[str]:
         return self.graphs[tenant].replacements(doc_id, as_of) if doc_id in self._ids[tenant] else []

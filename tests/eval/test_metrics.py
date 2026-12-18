@@ -13,6 +13,10 @@ class Oracle:
     def replacements(self, tenant, doc_id, as_of):
         return ["new"] if doc_id == "old" else []
 
+    def as_of(self, tenant, raw):
+        """Resolve a golden as_of (ISO date or version label) to a date, like the systems do."""
+        return {"v1.0": date(2025, 1, 1)}.get(raw) or (date.fromisoformat(raw) if raw else date.today())
+
 
 def gi(id_, category, gold=("new",), as_of="2026-01-01"):
     return GoldenItem(id=id_, tenant="tenant_b", question="q", as_of=as_of, gold_answer="a",
@@ -42,3 +46,10 @@ def test_metrics_on_hand_made_rows():
 def test_rows_without_items_are_ignored_and_empty_sets_are_none():
     m = compute_metrics([row("zzz", ["old"])], ITEMS, Oracle())
     assert m.outdated_answer_rate is None and m.abstention_recall is None and m.answered == 0
+
+
+def test_version_label_as_of_is_resolved_through_the_oracle():
+    # 'old' is valid on the v1.0 date (2025-01-01), so citing it is not outdated there
+    items = [gi("v1", "as_of", gold=("old",), as_of="v1.0")]
+    m = compute_metrics([row("v1", ["old"])], items, Oracle())
+    assert m.outdated_answer_rate == 0.0 and m.citation_accuracy == 1.0

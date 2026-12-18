@@ -32,6 +32,10 @@ class VersionOracle(Protocol):
 
     def replacements(self, tenant: str, doc_id: str, as_of: date) -> list[str]: ...
 
+    def as_of(self, tenant: str, raw: str | None) -> date:
+        """The date a golden as_of means (ISO date or version label); latest = today."""
+        ...
+
 
 @dataclass(frozen=True)
 class Metrics:
@@ -47,21 +51,17 @@ def _ratio(hits: int, total: int) -> float | None:
     return hits / total if total else None
 
 
-def _as_of(item: GoldenItem) -> date:
-    return date.fromisoformat(item.as_of) if item.as_of else date.today()
-
-
 def compute_metrics(rows: list[EvalRow], items: list[GoldenItem], oracle: VersionOracle) -> Metrics:
     by_id = {i.id: i for i in items}
     pairs = [(r, by_id[r.id]) for r in rows if r.id in by_id]
     dated = [(r, i) for r, i in pairs if i.category in ("trap", "as_of")]
-    outdated = sum(any(not oracle.is_valid(i.tenant, d, _as_of(i)) for d in r.cited_doc_ids) for r, i in dated)
+    outdated = sum(any(not oracle.is_valid(i.tenant, d, oracle.as_of(i.tenant, i.as_of)) for d in r.cited_doc_ids) for r, i in dated)
     scored = [(r, i) for r, i in pairs if i.category != "out_of_scope" and not r.abstained and r.cited_doc_ids]
     accurate = 0
     for r, i in scored:
         allowed = set(i.gold_doc_ids)
         for gold in i.gold_doc_ids:
-            allowed.update(oracle.replacements(i.tenant, gold, _as_of(i)))
+            allowed.update(oracle.replacements(i.tenant, gold, oracle.as_of(i.tenant, i.as_of)))
         accurate += set(r.cited_doc_ids) <= allowed
     oos = [(r, i) for r, i in pairs if i.category == "out_of_scope"]
     latencies = [r.latency_s for r, _ in pairs]
