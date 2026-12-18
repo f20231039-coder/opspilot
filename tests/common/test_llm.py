@@ -196,3 +196,19 @@ def test_a_run_can_have_its_own_cap():
 def test_eval_runs_get_the_larger_eval_cap():
     s = settings_with()
     assert s.models.max_cost_usd_per_eval_run == 0.50 and s.models.max_cost_usd_per_run == 0.05
+
+
+def test_wrapped_langchain_rate_limit_timeout_and_connection_errors_count_as_cannot_serve():
+    """langchain-google-genai wraps google.genai's 429 as GoogleRateLimitError (not an APIError)."""
+    from langchain_core.exceptions import (
+        ModelConnectionError,
+        ModelRateLimitError,
+        ModelTimeoutError,
+    )
+    from langchain_google_genai.chat_models import GoogleRateLimitError
+
+    for cls in (ModelRateLimitError, ModelConnectionError, ModelTimeoutError, GoogleRateLimitError):
+        assert issubclass(cls, llm.QUOTA_ERRORS)
+    from langchain_core.exceptions import ModelInvalidRequestError
+
+    assert not issubclass(ModelInvalidRequestError, llm.QUOTA_ERRORS)  # a bad request is a bug, not an outage

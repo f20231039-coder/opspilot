@@ -55,6 +55,16 @@ def _quota_errors() -> tuple[type[BaseException], ...]:
         found.append(ClientError)
     except ImportError:  # pragma: no cover
         pass
+    try:  # LangChain's provider-neutral wrappers (langchain-google-genai raises these, not APIError)
+        from langchain_core.exceptions import (
+            ModelConnectionError,
+            ModelRateLimitError,
+            ModelTimeoutError,
+        )
+
+        found += [ModelRateLimitError, ModelConnectionError, ModelTimeoutError]
+    except ImportError:  # pragma: no cover
+        pass
     try:  # Bedrock Mantle (OpenAI-compatible): rate limits, outages, and a blocked account
         import openai
 
