@@ -121,3 +121,8 @@ def test_a_viewer_gets_no_action_tools_and_no_proposal(tmp_path):
     world, payload, out = run_flow(tmp_path, "orbit-viewer", APPROVE)
     assert payload is None and world.calls == [] and world.strong.calls == 0 and world.audit.read() == []
     assert any("no action tools" in n.lower() for n in out["notes"])
+
+
+def test_the_planner_is_told_the_sandbox_repository(tmp_path):
+    world, _, _ = run_flow(tmp_path, "orbit-operator", APPROVE)
+    assert "example-owner/opspilot-sandbox" in str(world.strong.prompts[0])

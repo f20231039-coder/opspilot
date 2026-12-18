@@ -50,6 +50,7 @@ class Strong:
         self.draft = ActionDraft(tool=tool, args_json=json.dumps(args), reason="track the incident",
                                  evidence_refs=["data"])
         self.calls = 0
+        self.prompts: list = []
 
     def with_structured_output(self, schema):
         model = self
@@ -57,6 +58,7 @@ class Strong:
         class Bound:
             def invoke(self, messages):
                 model.calls += 1
+                model.prompts.append(messages)
                 return model.draft
         return Bound()
 
@@ -89,7 +91,7 @@ class World:
             raise AssertionError("not expected in this flow")
 
         deps = AgentDeps(small=Small(), settings=self.settings, knowledge=unused, data=unused,
-                         action=make_action_planner(self.registry, self.strong),
+                         action=make_action_planner(self.registry, self.strong, self.settings),
                          synthesize=show_notes, abstain=lambda s: {"answer": "abstained"},
                          action_gate=ActionGate.build(self.registry, self.audit, self.settings))
         return build_graph(deps, checkpointer=checkpointer)

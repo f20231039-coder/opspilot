@@ -90,7 +90,7 @@ async def open_runtime(stack: AsyncExitStack, settings: Settings, tenant: str, *
     deps = AgentDeps(small=small, settings=settings,
                      knowledge=make_knowledge_agent(registry),
                      data=make_data_agent(registry, small, strong, settings),
-                     action=make_action_planner(registry, strong),
+                     action=make_action_planner(registry, strong, settings),
                      synthesize=make_synthesize(strong), abstain=abstain,
                      grounding=make_grounding_check(small, settings),
                      action_gate=ActionGate.build(registry, audit, settings))

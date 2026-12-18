@@ -27,7 +27,17 @@ def _tool_list(tools) -> str:
     return "\n".join(lines)
 
 
-def make_action_planner(registry, strong):
+def _targets(tools, settings) -> str:
+    """Where write tools may act; anything else is denied by policy, so the model should not propose it."""
+    repo = settings.github.sandbox_repo
+    if repo and any(t.name.startswith("github.") for t in tools):
+        owner, _, name = repo.partition("/")
+        return (f"GitHub tools may act only on repository {repo} (owner: {owner}, repo: {name}); "
+                "issue_write may only use method create.\n\n")
+    return ""
+
+
+def make_action_planner(registry, strong, settings):
     system = load_prompt("action_planner") + "\n" + SPOTLIGHT_RULE
 
     def action_planner(state: RunState) -> dict:
@@ -36,7 +46,7 @@ def make_action_planner(registry, strong):
         if not tools:
             return {"pending_action": None, "notes": notes + ["No action tools are available to you here; nothing was proposed."]}
         user = (f"Request:\n{spotlight(state['question'], source='request')}\n\nAction tools:\n{_tool_list(tools)}\n\n"
-                f"Findings:\n{findings_block(state.get('findings', {}))}")
+                f"{_targets(tools, settings)}Findings:\n{findings_block(state.get('findings', {}))}")
         draft: ActionDraft = strong.with_structured_output(ActionDraft).invoke([("system", system), ("human", user)])
         try:
             args = json.loads(draft.args_json)
