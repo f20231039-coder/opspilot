@@ -5,7 +5,7 @@ PY = uv run python -m opspilot.cli
 
 help:
 	@echo "ready:   setup test lint smoke fetch ingest stats   (TENANT=tenant_a|tenant_b, STEPS=...)"
-	@echo "planned: seed-db serve mcp-knowledge mcp-data eval-agents redteam"
+	@echo "planned: serve mcp-knowledge mcp-data eval-agents redteam"
 
 setup:
 	uv sync
@@ -31,5 +31,8 @@ ingest:
 eval-knowledge:  ## resumable: re-run after a quota stop to continue
 	uv run python -m opspilot.eval.run_knowledge_eval
 
-seed-db serve mcp-knowledge mcp-data eval-agents redteam:
+seed-db:  ## company databases: Olist (download by hand into data/tenant_a/raw/olist/) + synthetic tables
+	uv run python scripts/seed_db.py
+
+serve mcp-knowledge mcp-data eval-agents redteam:
 	@echo "make $@: not implemented yet (see TASKS.md)"; exit 1

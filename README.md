@@ -83,10 +83,15 @@ make test           # unit + isolation tests
 ```
 
 ## Tech
-LangGraph · LangChain (chat models, structured output, tools, MCP adapters) · MCP (official Python SDK) · Docling · BGE-M3 · Qdrant (hybrid dense + sparse) · bge-reranker · NetworkX (version graph) · SQLite/Postgres · free open models via Ollama or free API tiers (provider-agnostic) · Langfuse · RAGAS · FastAPI · Next.js + TypeScript (Node.js 26 LTS) · Docker · scikit-learn (router) · sentence-transformers + FAISS/Qdrant (cache)
+LangGraph · LangChain (chat models, structured output, tools, MCP adapters) · MCP (official Python SDK) · Docling · BGE-M3 · Qdrant (hybrid dense + sparse; cross-encoder rerank optional, off by default on CPU) · NetworkX (version graph) · SQLite/Postgres · Gemini free tier with a cost-capped Amazon Bedrock fallback (provider-agnostic) · Langfuse · RAGAS · FastAPI · Next.js + TypeScript (Node.js 26 LTS) · Docker · scikit-learn (router) · sentence-transformers + FAISS/Qdrant (cache)
 
 ## Docs
 [PRD](PRD.md) · [Data](DATA.md) · [Architecture](ARCHITECTURE.md) · [Design](DESIGN.md) · [Tasks](TASKS.md) · [Memory](MEMORY.md)
 
+## Data and credits
+- **Orbit Labs' orders** come from the [Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) (anonymised public data, licensed [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)). Download it by hand into `data/tenant_a/raw/olist/`, then run `make seed-db`; it is never committed.
+- **Synthetic tables** (every name starts with `synthetic_`): Orbit Labs' deployments and API errors, and all of Kestrel Pay's merchants, KYC status and transactions. Names are fake (Faker) and emails use `example.*` domains.
+- **Knowledge corpora:** the Pydantic documentation (MIT) and public RBI circulars, each answer linking to the official source.
+
 ## Disclaimer
-Educational project. Demo companies and the sample database are **fictional and synthetic**. External write actions run only against sandbox accounts owned by the author. Knowledge-corpus answers link to the official source; verify there.
+Educational project. The demo companies are **fictional**; their company databases are synthetic apart from the public Olist orders credited above. External write actions run only against sandbox accounts owned by the author. Knowledge-corpus answers link to the official source; verify there.
