@@ -114,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - network jo
     chunks = store.load_chunks()
     titles = {d.doc_id: d.title for d in store.load_documents()}
     cache = ContextCache(store.root / "chunk_contexts.jsonl")
-    got = contextualize(chunks, free_generator(), cache, titles=titles)
+    got = contextualize(chunks, free_generator(), cache, titles=titles, batch=20)
     print(f"{len(got)}/{len(chunks)} chunks have a context"
           + ("" if len(got) == len(chunks) else " (stopped early: re-run later to continue)"))
     return 0

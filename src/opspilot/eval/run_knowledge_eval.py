@@ -38,6 +38,15 @@ def single_model(settings):
     return settings.model_copy(update={"models": settings.models.model_copy(update={"fallback": None})})
 
 
+def eval_model_id(settings, choice: str | None) -> str:
+    """The model an eval run answers with: the small model by default, or a role name / model id."""
+    if not choice:
+        return settings.models.small
+    if choice in ("small", "strong", "fallback", "judge"):
+        return getattr(settings.models, choice) or choice
+    return choice
+
+
 def read_rows(path: Path) -> list[EvalRow]:
     if not Path(path).exists():
         return []
@@ -83,7 +92,7 @@ def main(argv: list[str] | None = None) -> int:
     import argparse
 
     from opspilot.common.config import get_settings
-    from opspilot.common.llm import enable_llm_cache, get_chat_model, start_run
+    from opspilot.common.llm import enable_llm_cache, start_run
     from opspilot.eval.compare import mean_ci
     from opspilot.eval.golden import freeze, load_golden
     from opspilot.eval.metrics import compute_metrics, item_scores, retrieval_metrics
@@ -108,9 +117,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--results", type=Path, default=Path("eval/results"))
     parser.add_argument("--limit", type=int, default=None, help="only the first N items (smoke runs)")
     parser.add_argument("--report-only", action="store_true")
+    parser.add_argument("--model", default=None, help="role (small/strong/fallback) or model id; default small")
     args = parser.parse_args(argv)
 
-    settings = single_model(get_settings())
+    base = get_settings()
+    chosen = eval_model_id(base, args.model)
+    settings = single_model(base)
     items = load_golden(args.golden)
     digest = freeze(args.golden, args.results / "golden_freeze.txt")
     if args.limit:
@@ -123,8 +135,11 @@ def main(argv: list[str] | None = None) -> int:
         client = open_client(settings)
         embedder = embedder_from_settings(settings)
         reranker = reranker_from_settings(settings, embedder=embedder)
-        model_id = settings.models.small
-        model = get_chat_model("small", settings=settings)
+        from opspilot.common.llm import build_model
+
+        model_id = chosen
+        model = build_model(model_id, settings)
+        print(f"answering with {model_id}")
         resources = {t: {"graph": graphs[t], "changes": ChangeIndex(TenantStore(settings.data_dir, t).load_changes())}
                      for t in tenants}
         build = {"naive": lambda: NaiveSystem(client, embedder, model),

@@ -144,3 +144,13 @@ def test_quote_verification_setting_is_off_by_default():
     from opspilot.common.config import Settings
 
     assert Settings().retrieval.quote_verified is False
+
+
+def test_eval_model_defaults_to_the_small_model_and_can_be_overridden():
+    from opspilot.common.config import ModelSettings, Settings
+    from opspilot.eval.run_knowledge_eval import eval_model_id
+
+    s = Settings(models=ModelSettings(small="google_genai:s", strong="google_genai:g", fallback="bedrock_mantle:m"))
+    assert eval_model_id(s, None) == "google_genai:s"
+    assert eval_model_id(s, "fallback") == "bedrock_mantle:m"          # a role name
+    assert eval_model_id(s, "bedrock_mantle:x") == "bedrock_mantle:x"  # or a model id
