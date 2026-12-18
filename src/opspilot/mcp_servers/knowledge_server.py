@@ -79,14 +79,25 @@ def create_knowledge_server(tenant: str, deps: KnowledgeDeps) -> MCPServer:
     return server
 
 
+def _shared_embedder(settings):  # pragma: no cover - loads BGE-M3 (~2 GB) once per process
+    global _EMBEDDER
+    if _EMBEDDER is None:
+        from opspilot.knowledge.embed import embedder_from_settings
+
+        _EMBEDDER = embedder_from_settings(settings)
+    return _EMBEDDER
+
+
+_EMBEDDER = None
+
+
 def deps_from_settings() -> KnowledgeDeps:  # pragma: no cover - needs the built index and model keys
     from functools import cache
 
     from opspilot.common.config import get_settings
     from opspilot.common.llm import get_chat_model
     from opspilot.ingest.corpus import TenantStore
-    from opspilot.knowledge.embed import embedder_from_settings
-    from opspilot.knowledge.qdrant_store import open_client
+    from opspilot.knowledge.qdrant_store import shared_client
     from opspilot.knowledge.rerank import reranker_from_settings
     from opspilot.knowledge.retriever import HybridRetriever
     from opspilot.knowledge.version_graph.changes import ChangeIndex
@@ -95,8 +106,8 @@ def deps_from_settings() -> KnowledgeDeps:  # pragma: no cover - needs the built
     settings = get_settings()
     store = cache(lambda t: TenantStore(settings.data_dir, t))
     graph_for = cache(lambda t: VersionGraph.load(store(t).graph_path))
-    embedder = embedder_from_settings(settings)
-    retriever = HybridRetriever(open_client(settings), embedder, reranker_from_settings(settings, embedder=embedder),
+    embedder = _shared_embedder(settings)
+    retriever = HybridRetriever(shared_client(settings), embedder, reranker_from_settings(settings, embedder=embedder),
                                 candidates=settings.retrieval.candidates)
     return KnowledgeDeps(retriever=retriever, graph_for=graph_for,
                          changes_for=cache(lambda t: ChangeIndex(store(t).load_changes())),

@@ -158,3 +158,12 @@ def test_chunk_context_is_embedded_and_a_new_context_re_embeds_the_chunk():
     sync_chunks(client, FakeEmbedder(), "tenant_a", [(plain, PYD)])
     again = CountingEmbedder()
     assert sync_chunks(client, again, "tenant_a", [(with_ctx, PYD)]) == (1, 0, 0) and again.encoded == 1
+
+
+def test_shared_client_is_one_client_per_storage_folder(tmp_path):
+    """Embedded Qdrant locks its folder per client: every tenant runtime in one process must share one."""
+    from opspilot.knowledge.qdrant_store import shared_client
+
+    a, b = shared_client(Settings(data_dir=tmp_path)), shared_client(Settings(data_dir=tmp_path))
+    assert a is b
+    assert shared_client(Settings(data_dir=tmp_path / "other")) is not a

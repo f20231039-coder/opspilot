@@ -7,6 +7,7 @@ and flat filter fields. Validity is stored as day ordinals so a range filter can
 
 import uuid
 from collections.abc import Iterable
+from pathlib import Path
 
 from qdrant_client import QdrantClient, models
 
@@ -32,6 +33,18 @@ def open_client(settings) -> QdrantClient:
         return QdrantClient(url=settings.qdrant_url)
     settings.qdrant_dir.mkdir(parents=True, exist_ok=True)
     return QdrantClient(path=str(settings.qdrant_dir))
+
+
+_shared: dict[str, QdrantClient] = {}
+
+
+def shared_client(settings) -> QdrantClient:
+    """One client per Qdrant location for the whole process (embedded Qdrant locks its folder per client),
+    so every tenant runtime in the API shares it."""
+    key = settings.qdrant_url or str(Path(settings.qdrant_dir).resolve())
+    if key not in _shared:
+        _shared[key] = open_client(settings)
+    return _shared[key]
 
 
 def _ensure(client: QdrantClient, name: str, dim: int) -> None:
