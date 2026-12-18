@@ -18,6 +18,10 @@ from opspilot.knowledge.version_graph.graph import VersionGraph
 
 _CODE = re.compile(r"`@?([A-Za-z_][\w.]*)(?:\(\))?`")
 _IDENT = re.compile(r"(?<![\w.])@?([A-Za-z_]\w*(?:\.\w+)+|[a-z]+_[a-z_]+\w*)")
+_CAMEL = re.compile(r"(?<![\w.])([A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*)")  # ConstrainedInt, BaseSettings
+_DUNDER = re.compile(r"(?<!\w)(__[a-z]\w*__)")  # __fields__, __root__
+ANCHORS = 2        # at most this many passages added for code symbols named in the question
+LINKED_DOCS = 3    # history questions: at most this many other versions added from the version graph
 
 
 @dataclass
@@ -69,7 +73,7 @@ def change_note(change: ApiChange) -> str:
 
 
 def query_symbols(query: str) -> list[str]:
-    found = [*_CODE.findall(query), *_IDENT.findall(query)]
+    found = [*_CODE.findall(query), *_IDENT.findall(query), *_CAMEL.findall(query), *_DUNDER.findall(query)]
     return list(dict.fromkeys(found))
 
 
@@ -123,10 +127,68 @@ def resolve_versions(results: list[SearchResult], graph: VersionGraph, changes: 
         else:
             out.notes.append(f"{doc.title} ({_v(doc.version)}) is not in force as of {day.isoformat()}: "
                              f"{status_note(doc) or 'out of date'}")
-    for symbol in query_symbols(query):
+    symbols = query_symbols(query)
+    for symbol in symbols:
         for change in changes.lookup(symbol):
             note = change_note(change)
             if note not in out.notes:
                 out.notes.append(note)
-    out.chunks = out.chunks[:keep]
+    extra = _symbol_evidence(symbols, changes, graph, retriever, tenant=tenant, as_of=as_of, day=day,
+                             query=query, seen=seen)
+    if timeline:
+        extra += _linked_versions(out.chunks + extra, graph, retriever, tenant=tenant, query=query, seen=seen)
+    extra = extra[: max(keep - 1, 0)]
+    out.chunks = out.chunks[: keep - len(extra)] + extra  # added passages always survive the cap
     return out
+
+
+def _symbol_evidence(symbols: list[str], changes: ChangeIndex, graph: VersionGraph, retriever, *, tenant: str,
+                     as_of: date | None, day: date, query: str, seen: set[str]) -> list[SearchResult]:
+    """A passage about each code symbol the question names: from the document that records its change
+    (when that document was in force on the date asked), else a valid passage that contains the name."""
+    found: list[SearchResult] = []
+    for symbol in symbols:
+        if len(found) >= ANCHORS:
+            break
+        records = changes.lookup(symbol)
+        sources = sorted({c.source_doc for c in records if _valid(graph, c.source_doc, day)})
+        if records and not sources:
+            continue  # the change came later than the date asked
+        terms = " ".join(dict.fromkeys([symbol, *(c.new_symbol for c in records if c.new_symbol)]))
+        if sources:
+            hits = retriever.search(terms, tenant=tenant, as_of=as_of, k=3, doc_ids=sources)
+        else:
+            hits = [h for h in retriever.search(f"{symbol} {query}", tenant=tenant, as_of=as_of, k=5)
+                    if symbol in h.chunk.text]
+        hit = next((h for h in hits if h.chunk.chunk_id not in seen), None)
+        if hit is not None:
+            seen.add(hit.chunk.chunk_id)
+            found.append(hit)
+    return found
+
+
+def _linked_versions(chunks: list[SearchResult], graph: VersionGraph, retriever, *, tenant: str, query: str,
+                     seen: set[str]) -> list[SearchResult]:
+    """History questions: the best passage from other versions of the retrieved documents, found by walking
+    the version graph up to two links away (e.g. v2 page -> v1 page -> migration guide)."""
+    known = graph.doc_ids()
+    have = {r.document.doc_id for r in chunks}
+    frontier, linked = [d for d in have if d in known], []
+    for _ in range(2):
+        nxt = []
+        for doc_id in frontier:
+            for e in graph.history(doc_id):
+                other = e.target_doc if e.source_doc == doc_id else e.source_doc
+                if other in have or other in linked or other not in known or not graph.document(other).content_bearing:
+                    continue
+                linked.append(other)
+                nxt.append(other)
+        frontier = nxt
+    found: list[SearchResult] = []
+    for doc_id in linked[:LINKED_DOCS]:
+        hit = next((h for h in retriever.search(query, tenant=tenant, as_of=None, k=1, doc_ids=[doc_id],
+                                                include_superseded=True) if h.chunk.chunk_id not in seen), None)
+        if hit is not None:
+            seen.add(hit.chunk.chunk_id)
+            found.append(hit)
+    return found

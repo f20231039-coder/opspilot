@@ -1,6 +1,7 @@
 """Version-resolved evidence -> a cited answer (or an abstention) from a chat model."""
 
 import html
+import re
 from functools import cache
 from importlib import resources
 
@@ -45,6 +46,16 @@ def evidence_block(evidence: ResolvedEvidence) -> str:
     return "\n".join(parts)
 
 
+_MARK = re.compile(r"\[\s*(E\d+(?:\s*,\s*E\d+)*)\s*\]")
+
+
+def cited_ids(draft: _Draft) -> list[str]:
+    """Ids the answer text actually marks ([E1], [E1, E3]); the separate `cited` list only when there are none,
+    so evidence the model listed but did not use in the answer is not cited."""
+    inline = [i.strip() for group in _MARK.findall(draft.answer) for i in group.split(",")]
+    return list(dict.fromkeys(inline or [c.strip("[] ") for c in draft.cited]))
+
+
 def compose_answer(question: str, evidence: ResolvedEvidence, *, model, as_of: str | None = None) -> KnowledgeAnswer:
     if not evidence.chunks:
         return KnowledgeAnswer(answer=NO_EVIDENCE, citations=[], history=list(evidence.notes), abstained=True)
@@ -53,7 +64,7 @@ def compose_answer(question: str, evidence: ResolvedEvidence, *, model, as_of: s
             f"Evidence:\n{evidence_block(evidence)}")
     draft: _Draft = model.with_structured_output(_Draft).invoke([("system", load_prompt()), ("human", user)])
     by_id = {f"E{i}": r for i, r in enumerate(evidence.chunks, 1)}
-    cited = [by_id[c] for c in dict.fromkeys(c.strip("[] ") for c in draft.cited) if c in by_id]
+    cited = [by_id[c] for c in cited_ids(draft) if c in by_id]
     if draft.abstain or not cited:
         return KnowledgeAnswer(answer=draft.answer or NO_EVIDENCE, citations=[], history=list(evidence.notes),
                                abstained=True)
