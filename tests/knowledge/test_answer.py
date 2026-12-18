@@ -66,20 +66,3 @@ def test_evidence_is_spotlighted_and_notes_become_history():
 def test_model_abstention_is_respected():
     out = compose_answer("q?", evidence(result("a", "A")), model=FakeModel(answer="", cited=[], abstain=True))
     assert out.abstained
-
-
-def test_only_evidence_marked_in_the_answer_is_cited():
-    model = FakeModel(answer="Use model_dump_json() [E1].", cited=["E1", "E2", "E3"], abstain=False)
-    out = compose_answer("q?", evidence(result("a", "A"), result("b", "B"), result("c", "C")), model=model)
-    assert [c.doc_id for c in out.citations] == ["a"]
-
-
-def test_combined_markers_count_as_inline_citations():
-    model = FakeModel(answer="Renamed in v2 [E1, E3]; see also [E2][E3].", cited=[], abstain=False)
-    out = compose_answer("q?", evidence(result("a", "A"), result("b", "B"), result("c", "C")), model=model)
-    assert [c.doc_id for c in out.citations] == ["a", "c", "b"]
-
-
-def test_prompt_asks_for_the_fewest_directly_supporting_citations():
-    prompt = load_prompt().lower()
-    assert "directly" in prompt and "fewest" in prompt

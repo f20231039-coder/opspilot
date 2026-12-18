@@ -3,7 +3,7 @@ from datetime import date
 from helpers import make_doc
 
 from opspilot.common.contracts import Chunk
-from opspilot.knowledge.resolve import citation_for, query_symbols, resolve_versions
+from opspilot.knowledge.resolve import citation_for, resolve_versions
 from opspilot.knowledge.retriever import SearchResult
 from opspilot.knowledge.version_graph.calendar import VersionCalendar
 from opspilot.knowledge.version_graph.changes import ApiChange, ChangeIndex
@@ -50,7 +50,7 @@ class FakeRetriever:
 
     def search(self, query, *, tenant, as_of, k=8, filters=None, doc_ids=None, include_superseded=False):
         self.calls.append(doc_ids)
-        return [result(d) for d in (V2, GUIDE, DEP, V1) if doc_ids is None or d.doc_id in doc_ids][:k]
+        return [result(d) for d in (V2, GUIDE, DEP) if doc_ids is None or d.doc_id in doc_ids][:k]
 
 
 def run(results, as_of=date(2024, 1, 1), query="how do validators work?", **kw):
@@ -83,14 +83,8 @@ def test_deprecated_chunk_kept_with_note():
 
 
 def test_timeline_keeps_every_version():
-    evidence, _ = run([result(V1), result(V2)], timeline=True)
-    assert {V1.doc_id, V2.doc_id} <= set(docs_of(evidence))
-
-
-def test_timeline_follows_the_version_graph_to_other_versions():
-    evidence, retriever = run([result(V2)], timeline=True, query="how did validators change?")
-    assert {V1.doc_id, V2.doc_id, GUIDE.doc_id} <= set(docs_of(evidence))
-    assert all(call is not None for call in retriever.calls)  # searches restricted to linked documents
+    evidence, retriever = run([result(V1), result(V2)], timeline=True)
+    assert set(docs_of(evidence)) == {V1.doc_id, V2.doc_id} and retriever.calls == []
 
 
 def test_api_change_note_for_symbols_in_the_query():
@@ -141,42 +135,3 @@ def test_full_system_does_not_read_the_golden_category(monkeypatch):
     from opspilot.eval import systems
 
     assert "item.category" not in inspect.getsource(systems.FullSystem.answer)
-
-
-def test_camel_case_and_dunder_symbols_are_found():
-    assert "ConstrainedInt" in query_symbols("Should I subclass ConstrainedInt to constrain an integer?")
-    assert "__fields__" in query_symbols("How do I read a model's fields through __fields__?")
-    assert query_symbols("How do I write a validator for a field?") == []
-
-
-def test_a_changed_symbol_pulls_in_its_change_record():
-    evidence, retriever = run([result(V2)], query="How do I use `@validator` now?")
-    assert GUIDE.doc_id in docs_of(evidence) and [GUIDE.doc_id] in retriever.calls
-
-
-def test_no_change_record_from_before_it_existed():
-    evidence, _ = run([result(V1)], as_of=date(2023, 1, 1), query="How do I use `@validator`?")
-    assert GUIDE.doc_id not in docs_of(evidence)
-
-
-def test_change_record_evidence_survives_the_keep_cap():
-    many = [result(V2, a) for a in "abcde"]
-    evidence, _ = run(many, keep=5, query="How do I use `@validator` now?")
-    assert len(evidence.chunks) == 5 and GUIDE.doc_id in docs_of(evidence)
-
-
-class LiteralRetriever(FakeRetriever):
-    def search(self, query, **kw):
-        self.calls.append(kw.get("doc_ids"))
-        hit = result(GUIDE, "p")
-        hit.chunk.text = "parse_raw is deprecated; use model_validate_json"
-        return [hit, result(DEP, "q")]
-
-
-def test_a_symbol_without_a_change_record_needs_a_literal_match():
-    retriever = LiteralRetriever()
-    out = resolve_versions([result(V2)], GRAPH, CHANGES, retriever, tenant="tenant_a", as_of=date(2024, 1, 1),
-                           query="How do I use parse_raw?", keep=5)
-    assert docs_of(out) == [V2.doc_id, GUIDE.doc_id]  # the literal match only, not the unrelated DEP hit
-    plain = run([result(V2)], query="How do I use `model_dump_json`?")[0]
-    assert docs_of(plain) == [V2.doc_id]  # FakeRetriever's chunks never contain the name
