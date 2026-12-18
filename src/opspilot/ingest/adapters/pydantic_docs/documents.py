@@ -7,6 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 from opspilot.common.contracts import DocKind, Document
+from opspilot.ingest.adapters.pydantic_docs.api_reference import expand_page
 from opspilot.ingest.parse.blocks import ParsedDoc
 from opspilot.ingest.parse.markdown_parser import parse_markdown
 
@@ -52,7 +53,7 @@ def doc_id_for(label: str, rel: str) -> str:
 
 def version_documents(checkout: Path, *, tenant: str, label: str, tag: str, web_url: str, docs_dir: str,
                       migration_page: str, committed_at: datetime, fetched_at: datetime | None,
-                      failures: list[dict]) -> Iterator[tuple[Document, ParsedDoc]]:
+                      failures: list[dict], renderer=None) -> Iterator[tuple[Document, ParsedDoc]]:
     docs_root = checkout / docs_dir
     for path in sorted(docs_root.rglob("*.md")):
         rel = path.relative_to(docs_root).as_posix()
@@ -60,8 +61,15 @@ def version_documents(checkout: Path, *, tenant: str, label: str, tag: str, web_
             continue  # ".benchmarks_table.md" etc. are snippets included into pages, not pages
         data = path.read_bytes()
         text = inline_includes(data.decode("utf-8", errors="replace"), docs_root)
-        parsed = parse_markdown(text, title_hint=fallback_title(rel))
         url = f"{web_url.rstrip('/')}/blob/{tag}/{docs_dir}/{rel}"
+        if renderer is not None:
+            expanded = expand_page(text, renderer)
+            if expanded is None:
+                failures.append({"url": url, "title": f"{label}/{rel}",
+                                 "reason": "API reference stub could not be rendered from source"})
+                continue
+            text = expanded
+        parsed = parse_markdown(text, title_hint=fallback_title(rel))
         if not parsed.ok:
             failures.append({"url": url, "title": f"{label}/{rel}", "reason": parsed.failure_reason})
             continue

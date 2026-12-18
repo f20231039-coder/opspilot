@@ -41,6 +41,16 @@ from opspilot.knowledge.version_graph.raw_edges import RawEdge
 NAME = "pydantic_docs"
 
 
+def _renderer(checkout: Path):
+    """API pages render from the checkout's own source first (the pinned tag), then from the installed
+    companion packages (pydantic_core, pydantic_settings, pydantic_extra_types), by static analysis."""
+    import sysconfig
+
+    from opspilot.ingest.adapters.pydantic_docs.api_reference import ApiRenderer
+
+    return ApiRenderer([checkout, Path(sysconfig.get_paths()["purelib"])])
+
+
 class PydanticDocsAdapter:
     name = NAME
 
@@ -60,7 +70,7 @@ class PydanticDocsAdapter:
             dest = self.checkout_dir(ctx.store, label)
             try:
                 checkout = clone_tag(self.sources["repo"], tag, dest, docs_dir=self.sources["docs_dir"],
-                                     refresh=ctx.refresh)
+                                     refresh=ctx.refresh, extra_dirs=self.sources.get("api_source_dirs"))
             except GitError as e:
                 report.failed.append((f"{self.sources['repo']}@{tag}", str(e)))
                 continue
@@ -115,7 +125,7 @@ class PydanticDocsAdapter:
                 path, tenant=self.tenant, label=version["label"], tag=version["tag"],
                 web_url=self.sources["web_url"], docs_dir=self.sources["docs_dir"],
                 migration_page=self.sources["migration_page"], committed_at=start,
-                fetched_at=fetched.get(version["label"]), failures=ctx.failures)
+                fetched_at=fetched.get(version["label"]), failures=ctx.failures, renderer=_renderer(path))
         latest = self._latest(ctx)
         if latest:
             yield from release_note_documents(self.releases(ctx), tenant=self.tenant,

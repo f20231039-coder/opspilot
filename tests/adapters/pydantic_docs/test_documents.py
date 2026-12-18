@@ -24,6 +24,7 @@ def test_one_document_per_page_per_version(tmp_path):
     assert set(docs) == {
         "pyd_1.10_index", "pyd_1.10_usage_validators", "pyd_1.10_usage_models",
         "pyd_2.x_index", "pyd_2.x_concepts_validators", "pyd_2.x_concepts_models", "pyd_2.x_migration",
+        "pyd_2.x_api_config",
     }
     doc, parsed = docs["pyd_1.10_usage_validators"]
     assert (doc.tenant, doc.source, doc.kind, doc.version) == ("tenant_a", "Pydantic", "doc_page", "1.10")
@@ -130,3 +131,27 @@ def test_v1_example_includes_are_inlined_as_code(tmp_path):
     assert "```py\n@validator('name')\ndef check(cls, v):\n    return v\n```" in out
     assert "Shared *note*." in out
     assert "{!" not in out  # unresolvable includes (generated changelog, missing files) are dropped
+
+
+def test_api_reference_stubs_are_rendered_from_the_source_at_the_tag(tmp_path):
+    adapter, ctx = fetched(tmp_path)
+    docs = {d.doc_id: p for d, p in adapter.documents(ctx)}
+    text = "\n".join(b.text for b in docs["pyd_2.x_api_config"].blocks)
+    assert "ConfigDict" in text and "Whether strict validation is applied" in text and ":::" not in text
+
+
+def test_api_stubs_that_cannot_be_rendered_are_excluded_and_reported(tmp_path):
+    adapter, ctx = fetched(tmp_path)
+    assert "pyd_2.x_api_gone" not in {d.doc_id for d, _ in adapter.documents(ctx)}
+    assert any("api/gone.md" in f["title"] and "render" in f["reason"] for f in ctx.failures)
+
+
+def test_existing_checkouts_gain_the_source_folder(tmp_path):
+    from opspilot.ingest.adapters.pydantic_docs.fetch import clone_tag
+
+    repo = make_repo(tmp_path / "src")
+    dest = tmp_path / "co"
+    clone_tag(repo, "v2.0.0", dest)                       # docs only, as older runs cloned
+    assert not (dest / "pydantic").exists()
+    clone_tag(repo, "v2.0.0", dest, extra_dirs=["pydantic"])
+    assert (dest / "pydantic" / "config.py").exists()

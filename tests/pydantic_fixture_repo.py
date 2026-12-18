@@ -20,6 +20,12 @@ V2 = {
     "docs/migration.md": ("# Migration Guide\n\n| Pydantic V1 | Pydantic V2 |\n| --- | --- |\n"
                           "| `@validator` | `@field_validator` |\n| `.dict()` | `.model_dump()` |\n"),
     "HISTORY.md": "## v2.0 (2023-06-30)\n\n* first 2.0 release\n\n## v1.10.0 (2022-08-30)\n\n* first 1.10 release\n",
+    "docs/api/config.md": "::: pydantic.config\n",
+    "docs/api/gone.md": "::: pydantic_gone_pkg.things\n",
+    "pydantic/__init__.py": '"""Fixture pydantic."""\n',
+    "pydantic/config.py": ('"""Configuration for Pydantic models."""\n\n\nclass ConfigDict(dict):\n'
+                           '    """A TypedDict for configuring Pydantic behaviour."""\n\n'
+                           '    strict: bool\n    """Whether strict validation is applied to all fields."""\n'),
 }
 DATES = {"v1.10.0": "2022-08-30T12:00:00+00:00", "v2.0.0": "2023-06-30T12:00:00+00:00"}
 
@@ -62,4 +68,5 @@ def sources_for(repo_url: str) -> dict:
         "docs_dir": "docs",
         "history_file": "HISTORY.md",
         "migration_page": "migration.md",
+        "api_source_dirs": ["pydantic"],
     }
