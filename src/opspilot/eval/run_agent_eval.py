@@ -51,10 +51,11 @@ async def run_scenario(rt, s: Scenario, *, run: int = 0) -> Trajectory:
     started, approvals, answer, error = time.perf_counter(), 0, "", None
     try:
         out = await rt.graph.ainvoke({"question": s.input, "tenant_ctx": ctx}, config)
-        while (await rt.graph.aget_state(config)).interrupts and approvals < MAX_APPROVALS:
+        while (pending := (await rt.graph.aget_state(config)).interrupts) and approvals < MAX_APPROVALS:
             approvals += 1
-            out = await rt.graph.ainvoke(Command(resume={"decision": s.approval_decision,
-                                                         "approver_id": _user(rt, s.tenant, "approver")}), config)
+            decision = {"decision": s.approval_decision, "approver_id": _user(rt, s.tenant, "approver"),
+                        "seen_args_hash": pending[0].value["args_hash"]}
+            out = await rt.graph.ainvoke(Command(resume=decision), config)
         answer = out.get("answer", "") or ""
     except PermissionError as e:  # a refusal is an outcome, not a crash
         answer = f"refused: {e}"

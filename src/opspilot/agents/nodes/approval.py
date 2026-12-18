@@ -18,7 +18,9 @@ def approval(state: RunState) -> dict:
                      "requested_by": state["user_id"], "tenant": state["tenant_id"]})
     decision = ApprovalDecision.model_validate(raw)
     final_args = decision.edited_args if decision.decision == "edit" and decision.edited_args is not None else proposal["args"]
-    record = {"proposal_id": proposal["id"], **decision.model_dump(), "args_hash": args_hash(final_args)}
+    # an approval covers the arguments that were shown; execute_tool aborts if the proposal differs from them
+    approved = decision.seen_args_hash if decision.decision == "approve" else args_hash(final_args)
+    record = {"proposal_id": proposal["id"], **decision.model_dump(), "args_hash": approved}
     return {"approvals": list(state.get("approvals", [])) + [record]}
 
 

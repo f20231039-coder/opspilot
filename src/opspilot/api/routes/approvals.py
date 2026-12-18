@@ -1,7 +1,7 @@
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 from opspilot.api.deps import Caller, require
 from opspilot.tenancy.context import role_at_least
@@ -14,6 +14,13 @@ class DecisionRequest(BaseModel):
 
     decision: Literal["approve", "edit", "reject"]
     edited_args: dict[str, Any] | None = None
+    args_hash: str | None = None  # the hash shown on the card; an approval covers exactly those arguments
+
+    @model_validator(mode="after")
+    def _approve_names_what_it_approves(self):
+        if self.decision == "approve" and not self.args_hash:
+            raise ValueError("an approval must send args_hash, the hash shown with the proposal")
+        return self
 
 
 def _item(rec) -> dict:
@@ -41,5 +48,5 @@ async def decide(proposal_id: str, body: DecisionRequest, request: Request,
         raise HTTPException(404, "no pending proposal with that id")
     require(ctx, "approver")
     await manager.resume(rec, {"decision": body.decision, "approver_id": ctx.user_id,
-                               "edited_args": body.edited_args})
+                               "edited_args": body.edited_args, "seen_args_hash": body.args_hash})
     return {"run_id": rec.run_id, "status": "resumed"}

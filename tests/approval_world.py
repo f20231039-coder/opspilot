@@ -11,6 +11,7 @@ from opspilot.agents.nodes.execute_tool import make_execute_tool
 from opspilot.agents.state import NextStep, Triage
 from opspilot.common.config import Settings
 from opspilot.mcp_client.registry import Registry, load_specs
+from opspilot.policy.approvals import args_hash
 from opspilot.policy.audit import AuditLog
 from opspilot.tenancy.context import TenantContext, load_tenants
 
@@ -18,7 +19,7 @@ TENANTS = load_tenants()
 SANDBOX = "example-owner/opspilot-sandbox"
 ARGS = {"method": "create", "owner": "example-owner", "repo": "opspilot-sandbox",
         "title": "Payments 5xx after 2.9.0", "body": "Error spike on /payments/authorize"}
-APPROVE = {"decision": "approve", "approver_id": "orbit-approver"}
+APPROVE = {"decision": "approve", "approver_id": "orbit-approver", "seen_args_hash": args_hash(ARGS)}
 
 
 def ctx(user: str, tenant: str = "tenant_a") -> TenantContext:
@@ -95,3 +96,4 @@ class World:
                          synthesize=show_notes, abstain=lambda s: {"answer": "abstained"},
                          action_gate=ActionGate.build(self.registry, self.audit, self.settings))
         return build_graph(deps, checkpointer=checkpointer)
+

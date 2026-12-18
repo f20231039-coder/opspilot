@@ -34,8 +34,10 @@ def test_ticket_to_approved_issue_offline(tmp_path):
             operator = rt.context("orbit-operator")
             config = run_config(operator, "conv-1", run_id="run-1", callbacks=[trace])
             paused = await rt.graph.ainvoke({"question": TICKET, "tenant_ctx": operator}, config)
-            proposal = (await rt.graph.aget_state(config)).interrupts[0].value["proposal"]
-            done = await rt.graph.ainvoke(Command(resume={"decision": "approve", "approver_id": "orbit-approver"}), config)
+            card = (await rt.graph.aget_state(config)).interrupts[0].value
+            proposal = card["proposal"]
+            done = await rt.graph.ainvoke(Command(resume={"decision": "approve", "approver_id": "orbit-approver",
+                                                          "seen_args_hash": card["args_hash"]}), config)
             return rt, paused, proposal, done, issues
 
     rt, paused, proposal, done, issues = asyncio.run(go())

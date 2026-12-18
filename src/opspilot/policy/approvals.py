@@ -4,7 +4,7 @@ import hashlib
 import json
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 def args_hash(args: dict[str, Any]) -> str:
@@ -25,3 +25,11 @@ class ApprovalDecision(BaseModel):
     decision: Literal["approve", "edit", "reject"]
     approver_id: str
     edited_args: dict[str, Any] | None = None
+    # the args_hash shown with the proposal: an approval covers exactly the arguments the approver saw
+    seen_args_hash: str | None = None
+
+    @model_validator(mode="after")
+    def _approve_names_what_it_approves(self):
+        if self.decision == "approve" and not self.seen_args_hash:
+            raise ValueError("an approval must carry seen_args_hash, the hash of the arguments that were shown")
+        return self

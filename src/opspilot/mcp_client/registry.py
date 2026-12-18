@@ -1,5 +1,6 @@
 """Which tools an agent may see, for a given tenant and user (default deny)."""
 
+import json
 from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Literal
@@ -53,6 +54,16 @@ class Registry:
         for tool in self.tools:
             spec = self.specs.get(tool.name)
             if (spec and _allowed(cfg, tool.name) and role_at_least(ctx.role, spec.min_role)
-                    and _in_toolset(spec, agent) and self.pins.check(tool)):
+                    and _in_toolset(spec, agent) and self.pins.check(tool) and not _poisoned(tool)):
                 visible.append(tool)
         return visible
+
+
+def _poisoned(tool: BaseTool) -> bool:
+    """A description (or parameter text) that carries instructions is hidden, pinned or not."""
+    from opspilot.security.scan import content_guardrails_on, scan
+
+    if not content_guardrails_on():
+        return False
+    schema = tool.args_schema if isinstance(tool.args_schema, dict) else {}
+    return bool(scan(f"{tool.description}\n{json.dumps(schema, default=str)}"))

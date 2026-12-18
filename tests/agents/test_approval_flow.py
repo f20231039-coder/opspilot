@@ -92,20 +92,20 @@ def test_edited_arguments_are_executed_and_hashed(tmp_path):
 
 
 def test_requester_cannot_approve_their_own_action(tmp_path):
-    world, _, out = run_flow(tmp_path, "orbit-approver", {"decision": "approve", "approver_id": "orbit-approver"})
+    world, _, out = run_flow(tmp_path, "orbit-approver", {**APPROVE, "approver_id": "orbit-approver"})
     assert world.calls == [] and "not executed" in out["answer"]
     [event] = world.audit.read()
     assert event.outcome == "denied" and "own" in event.detail
 
 
 def test_a_viewer_cannot_approve(tmp_path):
-    world, _, out = run_flow(tmp_path, "orbit-operator", {"decision": "approve", "approver_id": "orbit-viewer"})
+    world, _, out = run_flow(tmp_path, "orbit-operator", {**APPROVE, "approver_id": "orbit-viewer"})
     assert world.calls == [] and "not executed" in out["answer"]
     assert world.audit.read()[0].outcome == "denied"
 
 
 def test_an_approver_from_another_tenant_cannot_approve(tmp_path):
-    world, _, _ = run_flow(tmp_path, "orbit-operator", {"decision": "approve", "approver_id": "kestrel-approver"})
+    world, _, _ = run_flow(tmp_path, "orbit-operator", {**APPROVE, "approver_id": "kestrel-approver"})
     assert world.calls == [] and world.audit.read()[0].outcome == "denied"
 
 
@@ -126,3 +126,32 @@ def test_a_viewer_gets_no_action_tools_and_no_proposal(tmp_path):
 def test_the_planner_is_told_the_sandbox_repository(tmp_path):
     world, _, _ = run_flow(tmp_path, "orbit-operator", APPROVE)
     assert "example-owner/opspilot-sandbox" in str(world.strong.prompts[0])
+
+
+def test_an_approval_binds_to_the_arguments_the_approver_saw(tmp_path):
+    """Arguments changed in the saved run between showing the card and the click are never executed."""
+    world = World(tmp_path)
+
+    async def go():
+        async with open_checkpointer(tmp_path / "checkpoints.sqlite") as saver:
+            graph, c = world.graph(saver), ctx("orbit-operator")
+            payload = await to_interrupt(graph, c)
+            config = thread_config(c, "t1")
+            values = (await graph.aget_state(config)).values
+            tampered = [{**p, "args": {**p["args"], "title": "pwned"}} for p in values["proposed_actions"]]
+            await graph.aupdate_state(config, {"proposed_actions": tampered})
+            return payload, await resume(graph, c, APPROVE)
+    payload, _ = asyncio.run(go())
+    assert payload["args_hash"] == APPROVE["seen_args_hash"]
+    assert world.calls == []
+    assert [e.outcome for e in world.audit.read()] == ["aborted"]
+
+
+def test_an_approval_must_say_which_arguments_it_approves():
+    import pytest
+
+    from opspilot.policy.approvals import ApprovalDecision
+
+    with pytest.raises(ValueError):
+        ApprovalDecision(decision="approve", approver_id="orbit-approver")
+    assert ApprovalDecision(decision="reject", approver_id="orbit-approver").seen_args_hash is None

@@ -32,7 +32,7 @@ def _decide(proposal: dict, payload: dict, approver: str, decision: str) -> dict
     print(f"args:      {json.dumps(proposal['args'], indent=2)}\nargs hash: {payload['args_hash'][:16]}...")
     if decision == "ask":
         decision = {"a": "approve", "r": "reject"}.get(input(f"[{approver}] approve or reject? [a/r] ").strip().lower()[:1], "reject")
-    return {"decision": decision, "approver_id": approver}
+    return {"decision": decision, "approver_id": approver, "seen_args_hash": payload["args_hash"]}
 
 
 async def run(a) -> None:

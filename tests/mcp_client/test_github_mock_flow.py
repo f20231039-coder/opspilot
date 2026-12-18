@@ -33,8 +33,9 @@ def run(tmp_path, args, decision=APPROVE):
             graph, c = world.graph(saver), ctx("orbit-operator")
             await graph.ainvoke({"question": "File an issue for the payments errors", "tenant_ctx": c}, thread_config(c, "t1"))
             snapshot = await graph.aget_state(thread_config(c, "t1"))
-            if snapshot.interrupts:
-                await graph.ainvoke(Command(resume=decision), thread_config(c, "t1"))
+            if snapshot.interrupts:  # the approver approves the arguments the card showed
+                shown = {"seen_args_hash": snapshot.interrupts[0].value["args_hash"]} if decision["decision"] == "approve" else {}
+                await graph.ainvoke(Command(resume={**decision, **shown}), thread_config(c, "t1"))
             return world, bool(snapshot.interrupts)
     world, paused = asyncio.run(go())
     return world, calls, paused
