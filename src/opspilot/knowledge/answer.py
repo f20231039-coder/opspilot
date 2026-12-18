@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from opspilot.common.contracts import Citation
 from opspilot.knowledge.resolve import ResolvedEvidence, citation_for, status_note
+from opspilot.security.scan import clean_untrusted
 
 
 class KnowledgeAnswer(BaseModel):
@@ -71,7 +72,7 @@ def evidence_block(evidence: ResolvedEvidence) -> str:
         if note:
             attrs["status_note"] = note
         attr_text = " ".join(f'{k}="{html.escape(str(v), quote=True)}"' for k, v in attrs.items())
-        parts.append(f"<evidence {attr_text}>\n{html.escape(r.chunk.text, quote=False)}\n</evidence>")
+        parts.append(f"<evidence {attr_text}>\n{html.escape(clean_untrusted(r.chunk.text), quote=False)}\n</evidence>")
     return "\n".join(parts)
 
 

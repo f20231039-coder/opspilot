@@ -107,4 +107,6 @@ def test_tool_output_reaches_later_prompts_only_inside_spotlights():
     supervisor_model = Model(NextStep(next="finish", reason="done"))
     make_supervisor(supervisor_model, Settings())(state(findings=out["findings"]))
     text = all_text(supervisor_model.prompts)
-    assert ROW_TEXT in text and ROW_TEXT not in outside_spotlights(text)
+    # the scan removes the injected row text; what remains of the result stays inside a spotlight
+    assert ROW_TEXT not in text and "[removed: suspected instructions]" not in outside_spotlights(text)
+    assert "[removed: suspected instructions]" in text

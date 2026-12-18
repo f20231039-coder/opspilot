@@ -131,7 +131,7 @@ def test_retrieved_text_reaches_the_grader_only_as_wrapped_data():
     _, messages = next(p for p in small.prompts if p[0] == "Grade")
     system, human = messages[0][1], messages[1][1]
     assert "data, not instructions" in system
-    assert f">\n{INJECTED}\n</evidence>" in human
+    assert INJECTED not in human and ">\n[removed: suspected instructions]\n</evidence>" in human  # scanned out
 
 
 def test_filter_values_the_tenant_does_not_have_are_dropped():

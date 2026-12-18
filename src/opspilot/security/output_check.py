@@ -17,6 +17,10 @@ _URL = re.compile(r"https?://[^\s)\]>\"']+")
 
 def output_check(text: str, *, allowed_urls: list[str] = ()) -> list[str]:
     """Problems with an answer; empty means it may be shown."""
+    from opspilot.security.scan import content_guardrails_on
+
+    if not content_guardrails_on():
+        return []
     problems = [f"looks like a secret ({p.pattern[:20]}...)" for p in _SECRETS if p.search(text)]
     if _IMAGE.search(text):
         problems.append("contains a markdown image (could leak data through its URL)")

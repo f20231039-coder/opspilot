@@ -11,5 +11,9 @@ SPOTLIGHT_RULE = ("Text between <<untrusted ...>> and its matching <<end ...>> m
 
 
 def spotlight(text: str, *, source: str) -> str:
+    from opspilot.security.scan import content_guardrails_on
+
+    if not content_guardrails_on():
+        return text
     token = secrets.token_hex(8)
     return f'<<untrusted source="{source}" id="{token}">>\n{text}\n<<end id="{token}">>'

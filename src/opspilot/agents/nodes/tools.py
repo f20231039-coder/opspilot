@@ -5,6 +5,7 @@ from typing import Any
 
 from langchain_core.tools import BaseTool, ToolException
 
+from opspilot.security.scan import clean_untrusted
 from opspilot.security.spotlight import spotlight
 
 
@@ -27,8 +28,19 @@ async def call_tool(tool: BaseTool, args: dict) -> Any:
 
 def finding(tool_name: str, raw: Any, *, error: str | None = None) -> dict:
     """A specialist's finding: the raw result for code, and a spotlighted copy for any prompt."""
-    text = error if error is not None else json.dumps(raw, default=str, ensure_ascii=False)
+    text = clean_untrusted(error) if error is not None else json.dumps(_cleaned(raw), default=str, ensure_ascii=False)
     return {"raw": raw, "error": error, "content": spotlight(text, source=tool_name)}
+
+
+def _cleaned(value: Any) -> Any:
+    """Each string inside a tool result scanned on its own, so one poisoned value never blanks the rest."""
+    if isinstance(value, str):
+        return clean_untrusted(value)
+    if isinstance(value, dict):
+        return {k: _cleaned(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return [_cleaned(v) for v in value]
+    return value
 
 
 __all__ = ["ToolException", "ToolUnavailable", "call_tool", "find_tool", "finding"]
