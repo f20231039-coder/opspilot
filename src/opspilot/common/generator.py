@@ -70,3 +70,27 @@ def free_generator(models: tuple[str, ...] = GENERATORS) -> Callable[[str], str]
         return lambda prompt: client.models.generate_content(model=model, contents=prompt).text or ""
 
     return failover_call([(m, raw_for(m)) for m in models], errors=(errors.APIError,))
+
+
+def model_generator(model) -> Callable[[str], str]:
+    """A LangChain chat model as a generator (e.g. Mistral on Bedrock). Reaching the run's cost cap
+    stops the job like a quota stop: what was done is kept and a re-run continues."""
+    from opspilot.common.cost import CostCapExceeded
+
+    def call(prompt: str) -> str:
+        try:
+            reply = model.invoke(prompt)
+        except CostCapExceeded as e:
+            raise QuotaExhausted(f"run cost cap reached: {e}") from e
+        return reply.content if isinstance(reply.content, str) else str(reply.content)
+    return call
+
+
+def paid_generator(cap_usd: float = 0.50) -> Callable[[str], str]:  # pragma: no cover - network
+    """The configured fallback model (Mistral Large 3 on Bedrock), capped per run."""
+    from opspilot.common.config import get_settings
+    from opspilot.common.llm import build_model, start_run
+
+    settings = get_settings()
+    start_run(settings, cap_usd=cap_usd)
+    return model_generator(build_model(settings.models.fallback, settings))

@@ -71,3 +71,24 @@ def test_failover_raises_quota_exhausted_when_every_model_is_out_for_the_day():
 
     with pytest.raises(QuotaExhausted):
         failover_call([("a", daily), ("b", daily)], errors=(Err,), sleep=lambda s: None)("p")
+
+
+def test_model_generator_returns_text_and_a_cost_cap_stops_the_job_cleanly():
+    from opspilot.common.cost import CostCapExceeded
+    from opspilot.common.generator import model_generator
+
+    class Reply:
+        content = "1: A question?"
+
+    class Model:
+        def __init__(self, fail=False):
+            self.fail = fail
+
+        def invoke(self, prompt):
+            if self.fail:
+                raise CostCapExceeded("cap")
+            return Reply()
+
+    assert model_generator(Model())("p") == "1: A question?"
+    with pytest.raises(QuotaExhausted):
+        model_generator(Model(fail=True))("p")

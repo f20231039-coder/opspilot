@@ -47,11 +47,11 @@ def _sample(store_for, seed: int = 0) -> list:
 
 
 def generate(settings) -> None:  # pragma: no cover - network job
-    from opspilot.common.generator import free_generator
+    from opspilot.common.generator import free_generator, paid_generator
     from opspilot.common.llm import QuotaExhausted
     from opspilot.ingest.corpus import TenantStore
 
-    call = free_generator()
+    call = paid_generator() if "--paid" in sys.argv else free_generator()
     paths = _paths(settings)
     done = set()
     if paths["queries"].exists():

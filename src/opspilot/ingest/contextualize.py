@@ -104,17 +104,18 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - network jo
     import argparse
 
     from opspilot.common.config import get_settings
-    from opspilot.common.generator import free_generator
+    from opspilot.common.generator import free_generator, paid_generator
     from opspilot.ingest.corpus import TenantStore
 
     ap = argparse.ArgumentParser(description="Write model contexts for a tenant's chunks (resumable).")
     ap.add_argument("--tenant", required=True)
+    ap.add_argument("--paid", action="store_true", help="use the Bedrock fallback model (capped $0.50 per run)")
     args = ap.parse_args(argv)
     store = TenantStore(get_settings().data_dir, args.tenant)
     chunks = store.load_chunks()
     titles = {d.doc_id: d.title for d in store.load_documents()}
     cache = ContextCache(store.root / "chunk_contexts.jsonl")
-    got = contextualize(chunks, free_generator(), cache, titles=titles, batch=20)
+    got = contextualize(chunks, paid_generator() if args.paid else free_generator(), cache, titles=titles, batch=20)
     print(f"{len(got)}/{len(chunks)} chunks have a context"
           + ("" if len(got) == len(chunks) else " (stopped early: re-run later to continue)"))
     return 0
