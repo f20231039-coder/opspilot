@@ -118,8 +118,8 @@ It is the author's flagship project. Its versioned-knowledge module serves two c
 | Version-edge precision (50 sampled) | 47/50 = 94% (tenant_a, AI-checked; eval/results/edge_precision.md) |
 | Index build, BGE-M3 on CPU (fp32, batch 8) | tenant_a 2,581 chunks in 64 min (CPU shared with test runs); tenant_b 2,266 chunks in 47 min; ~0.8 chunks/s. Re-index is incremental (only new/changed chunks) |
 | Corpus | tenant_a: 172 docs (114 pages, 1 migration guide, 57 release-note docs), 2,808 chunks, 54 edges. tenant_b: 10 docs, 2,266 chunks, 9,449 edges (4,918 to circulars outside the slice, kept as stubs) |
-| Outdated-answer rate: naive / hybrid / full | – / – / – |
-| Citation accuracy: naive / hybrid / full | – / – / – |
+| Outdated-answer rate: naive / hybrid / full | 62.5% / 70.0% / **0.0%** (40 dated items; eval/results/knowledge_ablation.md) |
+| Citation accuracy: naive / hybrid / full | 43.6% / 45.7% / **76.2%** (Gemini free tier, no reranker, $0) |
 | Faithfulness: naive / hybrid / full | – / – / – |
 | Scenario task success | – |
 | Tool precision / recall | – / – |
