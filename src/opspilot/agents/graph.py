@@ -1,0 +1,68 @@
+"""The supervisor graph: input_guard -> triage -> supervisor <-> specialists -> synthesize | abstain.
+
+Specialist nodes (knowledge, data, action), synthesis and abstain are injected through AgentDeps so
+each can be built and tested on its own. A run that exceeds its cost cap stops and synthesizes
+what it has, with a note saying the answer is partial.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+from langgraph.graph import END, START, StateGraph
+from langgraph.graph.state import CompiledStateGraph
+
+from opspilot.agents.nodes.input_guard import input_guard
+from opspilot.agents.nodes.triage import make_triage
+from opspilot.agents.state import RunState
+from opspilot.agents.supervisor import make_supervisor
+from opspilot.common.config import Settings, get_settings
+from opspilot.common.cost import CostCapExceeded
+
+Node = Callable[[RunState], dict]
+PARTIAL = "Partial answer: the run reached its cost cap before finishing."
+
+
+@dataclass
+class AgentDeps:
+    small: Any
+    knowledge: Node
+    data: Node
+    action: Node
+    synthesize: Node
+    abstain: Node
+    settings: Settings = field(default_factory=get_settings)
+
+
+def _capped(node: Node) -> Node:
+    """Run a node; if it exceeds the cost cap, record the stop instead of failing the run."""
+    def run(state: RunState) -> dict:
+        try:
+            return node(state)
+        except CostCapExceeded:
+            return {"stop": "cost_cap", "next_agent": "finish", "notes": list(state.get("notes", [])) + [PARTIAL]}
+    return run
+
+
+def build_graph(deps: AgentDeps, checkpointer) -> CompiledStateGraph:
+    g = StateGraph(RunState)
+    g.add_node("input_guard", input_guard)
+    g.add_node("triage", _capped(make_triage(deps.small)))
+    g.add_node("supervisor", _capped(make_supervisor(deps.small, deps.settings)))
+    for name in ("knowledge", "data", "action"):
+        g.add_node(name, _capped(getattr(deps, name)))
+    g.add_node("synthesize", deps.synthesize)
+    g.add_node("abstain", deps.abstain)
+
+    g.add_edge(START, "input_guard")
+    g.add_edge("input_guard", "triage")
+    g.add_conditional_edges("triage", lambda s: "synthesize" if s.get("stop") else
+                            "abstain" if s.get("intent") == "out_of_scope" else "supervisor",
+                            ["abstain", "supervisor", "synthesize"])
+    g.add_conditional_edges("supervisor", lambda s: "synthesize" if s.get("next_agent") == "finish" else s["next_agent"],
+                            ["knowledge", "data", "action", "synthesize"])
+    for name in ("knowledge", "data", "action"):
+        g.add_edge(name, "supervisor")
+    g.add_edge("synthesize", END)
+    g.add_edge("abstain", END)
+    return g.compile(checkpointer=checkpointer)

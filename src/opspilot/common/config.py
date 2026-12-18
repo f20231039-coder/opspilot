@@ -59,6 +59,11 @@ class SqlSettings(BaseModel):
     timeout_s: float = 5.0  # a query is aborted after this long
 
 
+class AgentSettings(BaseModel):
+    max_steps: int = 8  # supervisor decisions per run; then synthesize
+    sql_retries: int = 2  # data agent: rewrites of rejected SQL (strong model)
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="OPSPILOT_",
@@ -75,6 +80,7 @@ class Settings(BaseSettings):
     models: ModelSettings = ModelSettings()
     retrieval: RetrievalSettings = RetrievalSettings()
     sql: SqlSettings = SqlSettings()
+    agents: AgentSettings = AgentSettings()
 
     @property
     def qdrant_dir(self) -> Path:

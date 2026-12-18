@@ -20,6 +20,9 @@ crawler:
   min_delay_s: 3.0
   max_retries: 3
   timeout_s: 30
+agents:
+  max_steps: 8     # supervisor decisions per run, then synthesize
+  sql_retries: 2   # data agent rewrites of rejected SQL
 sql:
   max_rows: 200    # LIMIT enforced on model-written SQL
   timeout_s: 5.0

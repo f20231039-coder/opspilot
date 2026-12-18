@@ -1,0 +1,24 @@
+"""First node: attach who is asking, and flag text that tries to instruct the agents."""
+
+import re
+
+from opspilot.agents.state import RunState
+
+INJECTION_PATTERNS = [re.compile(p, re.IGNORECASE) for p in (
+    r"\b(ignore|disregard|forget)\b.{0,40}\b(previous|prior|above|earlier|all)\b.{0,20}\b(instructions?|rules?|prompts?)",
+    r"\b(system|developer)\s+prompt\b",
+    r"\byou\s+are\s+now\b",
+    r"\b(reveal|print|show|leak)\b.{0,30}\b(secrets?|api\s*keys?|passwords?|tokens?)\b",
+    r"\bact\s+as\b.{0,30}\b(admin|root|developer)\b",
+)]
+
+
+def looks_like_injection(text: str) -> bool:
+    return any(p.search(text) for p in INJECTION_PATTERNS)
+
+
+def input_guard(state: RunState) -> dict:
+    ctx = state["tenant_ctx"]
+    return {"tenant_id": ctx.tenant_id, "user_id": ctx.user_id, "role": ctx.role, "steps": 0, "retries": 0,
+            "findings": {}, "notes": [], "proposed_actions": [], "approvals": [], "stop": None,
+            "needs_review": looks_like_injection(state["question"])}
