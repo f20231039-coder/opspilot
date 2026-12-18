@@ -33,10 +33,11 @@ def hit(text="Use @field_validator on a classmethod."):
 
 class Retriever:
     def __init__(self, results):
-        self.results, self.queries = results, []
+        self.results, self.queries, self.filters = results, [], []
 
     def search(self, query, *, tenant, as_of, k=8, filters=None, doc_ids=None, include_superseded=False):
         self.queries.append((query, as_of, include_superseded))
+        self.filters.append(filters)
         return list(self.results)
 
 
@@ -131,3 +132,28 @@ def test_retrieved_text_reaches_the_grader_only_as_wrapped_data():
     system, human = messages[0][1], messages[1][1]
     assert "data, not instructions" in system
     assert f">\n{INJECTED}\n</evidence>" in human
+
+
+def test_filter_values_the_tenant_does_not_have_are_dropped():
+    """A model may invent filter values ("documentation"); an unknown value would filter everything out."""
+    from opspilot.agents.subgraphs.knowledge import AnalysisFilters
+
+    made_up = Analysis(query="field validator", filters=AnalysisFilters(
+        kinds=["documentation", "doc_page"], topics=["nonexistent", "x"], versions=["2.x", "3.0"]))
+    small = ScriptedModel(Analysis=[made_up], Grade=[Grade(grade="sufficient")])
+    strong = ScriptedModel(_Draft=[_Draft(answer="x [E1]", cited=["E1"], abstain=False)])
+    d = deps([hit()], small, strong)
+    build_knowledge_graph(d).invoke({"question": "How do validators work?", "tenant": "tenant_a"})
+    f = d.retriever.filters[0]
+    assert (f.kinds, f.topics, f.versions) == (["doc_page"], ["x"], ["2.x"])
+
+
+def test_only_unknown_filter_values_means_no_filter():
+    from opspilot.agents.subgraphs.knowledge import AnalysisFilters
+
+    made_up = Analysis(query="field validator", filters=AnalysisFilters(kinds=["documentation"]))
+    small = ScriptedModel(Analysis=[made_up], Grade=[Grade(grade="sufficient")])
+    strong = ScriptedModel(_Draft=[_Draft(answer="x [E1]", cited=["E1"], abstain=False)])
+    d = deps([hit()], small, strong)
+    build_knowledge_graph(d).invoke({"question": "How do validators work?", "tenant": "tenant_a"})
+    assert d.retriever.filters[0] is None

@@ -90,10 +90,18 @@ def _earliest(graph: VersionGraph) -> date | None:
     return min(dates) if dates else None
 
 
-def _filters(f: AnalysisFilters) -> Filters | None:
-    if not (f.kinds or f.topics or f.versions):
-        return None
-    return Filters(kinds=f.kinds or None, topics=f.topics or None, versions=f.versions or None)
+def _known(graph: VersionGraph) -> dict[str, set[str]]:
+    docs = [graph.document(d) for d in graph.doc_ids()]
+    return {"kinds": {str(d.kind) for d in docs}, "topics": {t for d in docs for t in d.topics},
+            "versions": {d.version for d in docs if d.version}}
+
+
+def _filters(f: AnalysisFilters, known: dict[str, set[str]]) -> Filters | None:
+    """Keep only filter values the tenant's documents actually have: a model can invent a value
+    ("documentation" for doc_page), and an unknown value would filter every document out."""
+    kept = {name: [v for v in (getattr(f, name) or []) if v in known[name]] or None
+            for name in ("kinds", "topics", "versions")}
+    return Filters(**kept) if any(kept.values()) else None
 
 
 def build_knowledge_graph(deps: KnowledgeDeps) -> CompiledStateGraph:
@@ -108,7 +116,8 @@ def build_knowledge_graph(deps: KnowledgeDeps) -> CompiledStateGraph:
             as_of = resolve_as_of(raw, deps.calendar_for(state["tenant"]), earliest=_earliest(graph))
         except AsOfError as exc:
             return {"error": str(exc), "rewrites": 0}
-        return {"query": a.query, "filters": _filters(a.filters), "as_of": as_of, "rewrites": 0, "error": None}
+        return {"query": a.query, "filters": _filters(a.filters, _known(graph)), "as_of": as_of, "rewrites": 0,
+                "error": None}
 
     def retrieve(state: KnowledgeState) -> dict:
         results = deps.retriever.search(state["query"], tenant=state["tenant"], as_of=state.get("as_of"),
