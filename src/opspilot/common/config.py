@@ -43,7 +43,10 @@ class ModelSettings(BaseModel):
 
 class RetrievalSettings(BaseModel):
     embedding_model: str = "BAAI/bge-m3"
-    reranker_model: str = "Alibaba-NLP/gte-multilingual-reranker-base"  # cached; bge-reranker-v2-m3 is the larger option
+    # None = no reranking: on the 4-core CPU, gte-multilingual took 219 s per 30 candidates and MiniLM-L6
+    # did not beat dense+sparse fusion (gold in top 5: 33/40 fused, 31/40 MiniLM@30, 33/40 MiniLM@20).
+    reranker_model: str | None = None
+    reranker_max_length: int = 256
     embed_batch_size: int = 8
     candidates: int = 30
     keep: int = 8

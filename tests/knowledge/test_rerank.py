@@ -19,3 +19,18 @@ def test_reranker_prefers_the_relevant_passage():
                                ["Use the @field_validator decorator on a classmethod.",
                                 "Settlement cycles for UPI are revised for member banks."])
     assert good > bad
+
+
+def test_no_reranker_model_means_no_reranker():
+    from opspilot.common.config import Settings
+    from opspilot.knowledge.rerank import reranker_from_settings
+
+    s = Settings()
+    s.retrieval.reranker_model = None
+    assert reranker_from_settings(s) is None
+
+
+def test_reranking_is_off_by_default():
+    from opspilot.common.config import Settings
+
+    assert Settings().retrieval.reranker_model is None

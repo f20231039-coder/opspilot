@@ -28,5 +28,9 @@ class CrossEncoderReranker:
 BGEReranker = CrossEncoderReranker  # the plan's name; the model comes from settings
 
 
-def reranker_from_settings(settings) -> CrossEncoderReranker:
-    return CrossEncoderReranker(settings.retrieval.reranker_model, model_dir=settings.models_dir)
+def reranker_from_settings(settings) -> CrossEncoderReranker | None:
+    """The configured cross-encoder, or None when reranking is off (retrieval keeps the fused order)."""
+    if not settings.retrieval.reranker_model:
+        return None
+    return CrossEncoderReranker(settings.retrieval.reranker_model, model_dir=settings.models_dir,
+                                max_length=settings.retrieval.reranker_max_length)
