@@ -4,7 +4,7 @@ data_dir: data
 models:                    # LangChain init_chat_model ids; pinned in Week 0 (W0.2)
   small: google_genai:gemini-3.5-flash-lite   # pinned 2026-12-16: free tier, ~4.6 s
   strong: google_genai:gemini-3.6-flash       # pinned 2026-12-16: free tier, ~8 s (3.7/3.8 overloaded at the time)
-  fallback: null           # Bedrock (paid, cost-capped) once AWS enables it, e.g. bedrock_converse:<model id>
+  fallback: bedrock_mantle:mistral.mistral-large-3-675b-instruct  # paid, cost-capped; picked 2026-12-18: 4/4 on a golden sample, median 0.7 s in Mumbai
   judge: null              # decided before Phase 4; must be a different family than Gemini
   max_cost_usd_per_run: 0.05
   timeout_s: 120            # free-tier Gemini can take 40 s+ at peak load
@@ -12,7 +12,9 @@ models:                    # LangChain init_chat_model ids; pinned in Week 0 (W0
   requests_per_minute:     # conservative until the AI Studio rate-limit page is checked
     google_genai:gemini-3.5-flash-lite: 10
     google_genai:gemini-3.6-flash: 5
-  prices: {}               # model id -> [USD per 1M input, per 1M output]
+  prices:                  # model id -> [USD per 1M input, per 1M output]; a paid model without a price is refused
+    mistral.mistral-large-3-675b-instruct: [0.60, 1.80]   # ~US $0.50/$1.50 + ~20% Mumbai uplift; verify in the AWS console
+  mantle_region: ap-south-1   # Bedrock Mantle (OpenAI-compatible) calls; Mumbai: median 0.53 s vs ~0.9 s Sydney/Tokyo/London (2026-12-18)
 crawler:
   min_delay_s: 3.0
   max_retries: 3

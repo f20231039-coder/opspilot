@@ -37,6 +37,7 @@ class ModelSettings(BaseModel):
     timeout_s: float = 120  # free-tier Gemini can take 40 s+ at peak load
     max_retries: int = 2
     prices: dict[str, tuple[float, float]] = {}  # model id -> (USD per 1M input, per 1M output)
+    mantle_region: str | None = None  # bedrock_mantle:* region; None -> AWS_REGION
 
 
 class RetrievalSettings(BaseModel):
@@ -82,6 +83,36 @@ class Settings(BaseSettings):
         return (init_settings, env_settings, dotenv_settings, yaml_source)
 
 
+# Credentials that provider SDKs read from the process environment (not OPSPILOT_* settings).
+PROVIDER_ENV = (
+    "GOOGLE_API_KEY", "GEMINI_API_KEY",
+    "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_REGION", "AWS_DEFAULT_REGION",
+    "AWS_BEARER_TOKEN_BEDROCK",
+    "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_HOST", "LANGFUSE_BASE_URL",
+)
+
+
+def export_provider_env(env_file: Path = Path(".env")) -> list[str]:
+    """Copy provider credentials from .env into os.environ (never overriding a set value).
+
+    pydantic-settings reads .env only for OPSPILOT_* fields; the Gemini and Bedrock SDKs read
+    their keys from the environment. Returns the names exported (never the values).
+    """
+    import os
+
+    from dotenv import dotenv_values
+
+    if not Path(env_file).exists():
+        return []
+    exported = []
+    for name, value in dotenv_values(env_file).items():
+        if name in PROVIDER_ENV and value and not os.environ.get(name):
+            os.environ[name] = value
+            exported.append(name)
+    return exported
+
+
 @lru_cache
 def get_settings() -> Settings:
+    export_provider_env()
     return Settings()

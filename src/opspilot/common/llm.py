@@ -2,9 +2,15 @@
 
 Roles: "small" (triage, grading, routing), "strong" (synthesis, planning), "judge"
 (evaluation; a different model family). Model ids are LangChain `init_chat_model`
-strings such as "google_genai:<id>" or "bedrock_converse:<id>".
+strings such as "google_genai:<id>" or "bedrock_converse:<id>", plus "bedrock_mantle:<id>":
+Bedrock's OpenAI-compatible endpoint, called with a Bedrock API key (AWS_BEARER_TOKEN_BEDROCK).
+
+Every model reports token usage to the run's CostTracker, which stops the run past
+models.max_cost_usd_per_run. A paid model with no configured price is refused, so it can
+never be counted as free.
 """
 
+import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -16,6 +22,7 @@ from langchain_core.rate_limiters import InMemoryRateLimiter
 from langchain_core.runnables import Runnable
 
 from opspilot.common.config import Settings, get_settings
+from opspilot.common.cost import CostCallbackHandler, CostTracker, _bare
 
 Role = Literal["small", "strong", "judge"]
 ROLES: tuple[str, ...] = ("small", "strong", "judge")
@@ -48,6 +55,13 @@ def _quota_errors() -> tuple[type[BaseException], ...]:
         found.append(ClientError)
     except ImportError:  # pragma: no cover
         pass
+    try:  # Bedrock Mantle (OpenAI-compatible): rate limits, outages, and a blocked account
+        import openai
+
+        found += [openai.RateLimitError, openai.APIConnectionError, openai.InternalServerError,
+                  openai.PermissionDeniedError]
+    except ImportError:  # pragma: no cover
+        pass
     return tuple(found)
 
 
@@ -67,13 +81,55 @@ def rate_limiter_for(model_id: str, settings: Settings) -> InMemoryRateLimiter |
     return _limiters[model_id]
 
 
-def build_model(model_id: str, settings: Settings) -> BaseChatModel:
-    """Instantiate one provider model (patched in tests; never called offline)."""
+PAID_PROVIDERS = ("bedrock", "bedrock_converse", "bedrock_mantle")
+MANTLE_URL = "https://bedrock-mantle.{region}.api.aws/v1"
+
+_run: CostTracker | None = None
+
+
+def start_run(settings: Settings | None = None) -> CostTracker:
+    """Begin a run: a fresh tracker that every model built from now on reports to."""
+    global _run
+    settings = settings or get_settings()
+    _run = CostTracker(settings.models.max_cost_usd_per_run, settings.models.prices)
+    return _run
+
+
+def run_tracker(settings: Settings | None = None) -> CostTracker:
+    return _run if _run is not None else start_run(settings)
+
+
+def _check_price(model_id: str, settings: Settings) -> None:
+    provider = model_id.partition(":")[0]
+    priced = {_bare(k) for k in settings.models.prices}
+    if provider in PAID_PROVIDERS and _bare(model_id) not in priced:
+        raise ModelNotConfigured(f"{model_id} is paid but has no price in settings.models.prices; "
+                                 "add [USD per 1M input, per 1M output] so the cost cap can count it")
+
+
+def _provider_model(model_id: str, settings: Settings, **common) -> BaseChatModel:
+    """The provider client itself (patched in tests; never called offline)."""
+    provider, _, name = model_id.partition(":")
+    if provider == "bedrock_mantle":
+        key = os.environ.get("AWS_BEARER_TOKEN_BEDROCK")
+        if not key:
+            raise ModelNotConfigured(f"{model_id} needs a Bedrock API key in AWS_BEARER_TOKEN_BEDROCK (.env)")
+        from langchain_openai import ChatOpenAI
+
+        region = settings.models.mantle_region or os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION") or "ap-southeast-2"
+        return ChatOpenAI(model=name, base_url=MANTLE_URL.format(region=region), api_key=key, **common)
     from langchain.chat_models import init_chat_model
 
-    return init_chat_model(model_id, temperature=0, timeout=settings.models.timeout_s,
+    return init_chat_model(model_id, **common)
+
+
+def build_model(model_id: str, settings: Settings) -> BaseChatModel:
+    """One provider model, rate-limited and reporting its token usage to the run's cost tracker."""
+    _check_price(model_id, settings)
+    return _provider_model(model_id, settings, temperature=0, timeout=settings.models.timeout_s,
                            max_retries=settings.models.max_retries,
-                           rate_limiter=rate_limiter_for(model_id, settings))
+                           rate_limiter=rate_limiter_for(model_id, settings),
+                           callbacks=[CostCallbackHandler(run_tracker(settings))])
 
 
 def get_chat_model(role: str, *, settings: Settings | None = None) -> BaseChatModel | Runnable:

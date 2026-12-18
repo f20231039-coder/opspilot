@@ -47,3 +47,24 @@ def test_qdrant_folder_follows_the_data_folder_unless_set(tmp_path):
 
     assert Settings(data_dir=tmp_path).qdrant_dir == tmp_path / "qdrant"
     assert Settings(data_dir=tmp_path, qdrant_path=tmp_path / "elsewhere").qdrant_dir == tmp_path / "elsewhere"
+
+
+def test_provider_credentials_in_dotenv_reach_the_environment(tmp_path, monkeypatch):
+    from opspilot.common.config import PROVIDER_ENV, export_provider_env
+
+    monkeypatch.chdir(tmp_path)
+    for name in ("GOOGLE_API_KEY", "AWS_BEARER_TOKEN_BEDROCK", "AWS_REGION", "UNRELATED_SECRET"):
+        monkeypatch.setenv(name, "x")  # registers the name, so monkeypatch removes whatever the test exports
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("AWS_REGION", "already-set")
+    (tmp_path / ".env").write_text("GOOGLE_API_KEY=g-test\nAWS_BEARER_TOKEN_BEDROCK=b-test\nAWS_REGION=ignored\n"
+                                   "UNRELATED_SECRET=nope\nOPSPILOT_DATA_DIR=x\n", encoding="utf-8")
+    exported = export_provider_env(tmp_path / ".env")
+    import os
+
+    assert os.environ["GOOGLE_API_KEY"] == "g-test" and os.environ["AWS_BEARER_TOKEN_BEDROCK"] == "b-test"
+    assert os.environ["AWS_REGION"] == "already-set"          # an existing value is never overridden
+    assert "UNRELATED_SECRET" not in os.environ                # only provider credentials are exported
+    assert set(exported) == {"GOOGLE_API_KEY", "AWS_BEARER_TOKEN_BEDROCK"}  # names only, never values
+    assert {"GOOGLE_API_KEY", "AWS_ACCESS_KEY_ID", "AWS_BEARER_TOKEN_BEDROCK", "AWS_REGION"} <= set(PROVIDER_ENV)
+    assert export_provider_env(tmp_path / "missing.env") == []

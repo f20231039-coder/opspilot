@@ -113,3 +113,75 @@ def test_build_model_passes_timeout_and_retries(monkeypatch):
     llm.build_model("google_genai:s", settings_with())
     assert seen["model_id"] == "google_genai:s"
     assert seen["timeout"] == 120 and seen["max_retries"] == 2
+
+
+def test_bedrock_mantle_model_uses_the_regional_openai_endpoint_and_api_key(monkeypatch):
+    monkeypatch.setenv("AWS_BEARER_TOKEN_BEDROCK", "test-bearer")
+    monkeypatch.setenv("AWS_REGION", "ap-southeast-2")
+    s = settings_with(fallback="bedrock_mantle:qwen.q-instruct")
+    s.models.prices = {"bedrock_mantle:qwen.q-instruct": (0.45, 1.8)}
+    model = llm.build_model("bedrock_mantle:qwen.q-instruct", s)
+    assert model.model_name == "qwen.q-instruct"
+    assert str(model.openai_api_base) == "https://bedrock-mantle.ap-southeast-2.api.aws/v1"
+    assert model.openai_api_key.get_secret_value() == "test-bearer"
+    assert model.temperature == 0 and model.max_retries == s.models.max_retries
+
+
+def test_paid_model_without_a_price_is_refused(monkeypatch):
+    monkeypatch.setenv("AWS_BEARER_TOKEN_BEDROCK", "test-bearer")
+    for model_id in ("bedrock_mantle:qwen.q-instruct", "bedrock_converse:qwen.q-v1:0"):
+        with pytest.raises(llm.ModelNotConfigured, match="price"):
+            llm.build_model(model_id, settings_with())
+
+
+def test_mantle_without_an_api_key_is_refused(monkeypatch):
+    monkeypatch.delenv("AWS_BEARER_TOKEN_BEDROCK", raising=False)
+    s = settings_with()
+    s.models.prices = {"qwen.q-instruct": (0.45, 1.8)}
+    with pytest.raises(llm.ModelNotConfigured, match="AWS_BEARER_TOKEN_BEDROCK"):
+        llm.build_model("bedrock_mantle:qwen.q-instruct", s)
+
+
+class UsageModel(FakeListChatModel):
+    """Returns a reply carrying token usage, like a real provider."""
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        from langchain_core.outputs import ChatGeneration, ChatResult
+
+        msg = AIMessage(content="ok", usage_metadata={"input_tokens": 1_000_000, "output_tokens": 0, "total_tokens": 1_000_000},
+                        response_metadata={"model_name": "qwen.q-instruct"})
+        return ChatResult(generations=[ChatGeneration(message=msg)])
+
+
+def test_every_model_reports_to_the_run_cost_tracker_and_the_cap_stops_the_run(monkeypatch):
+    from opspilot.common.cost import CostCapExceeded
+
+    s = settings_with()
+    s.models.prices = {"qwen.q-instruct": (0.45, 1.8)}
+    s.models.max_cost_usd_per_run = 1.0
+    monkeypatch.setattr(llm, "_provider_model", lambda model_id, settings, **kw: UsageModel(responses=["ok"], callbacks=kw["callbacks"]))
+    tracker = llm.start_run(s)
+    model = llm.get_chat_model("small", settings=s)
+    model.invoke("x")                                   # $0.45: under the cap
+    assert tracker.spent == pytest.approx(0.45) and llm.run_tracker() is tracker
+    model.invoke("x")                                   # $0.90
+    with pytest.raises(CostCapExceeded):
+        model.invoke("x")                               # $1.35 > $1.00
+    assert llm.start_run(s).spent == 0.0                # a new run starts from zero
+
+
+def test_mantle_quota_and_outage_errors_count_as_cannot_serve():
+    import openai
+
+    for name in ("RateLimitError", "APIConnectionError", "InternalServerError", "PermissionDeniedError"):
+        assert issubclass(getattr(openai, name), llm.QUOTA_ERRORS)
+
+
+def test_mantle_region_setting_overrides_aws_region(monkeypatch):
+    monkeypatch.setenv("AWS_BEARER_TOKEN_BEDROCK", "test-bearer")
+    monkeypatch.setenv("AWS_REGION", "ap-southeast-2")
+    s = settings_with()
+    s.models.prices = {"qwen.q-instruct": (0.45, 1.8)}
+    s.models.mantle_region = "ap-south-1"
+    model = llm.build_model("bedrock_mantle:qwen.q-instruct", s)
+    assert str(model.openai_api_base) == "https://bedrock-mantle.ap-south-1.api.aws/v1"
