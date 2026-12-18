@@ -77,6 +77,21 @@ def _valid(graph: VersionGraph, doc_id: str, day: date) -> bool:
     return doc_id not in graph.doc_ids() or graph.is_valid(doc_id, day)
 
 
+_HISTORY = re.compile(
+    r"\b(?:how\s+(?:did|has|have|was|were)\b.*\b(?:chang|amend|evolv|updat|revis|replac|develop)\w*"
+    r"|what\s+(?:changed|happened\s+to)"
+    r"|(?:chang|differ)\w*\s+(?:between|from)"
+    r"|\b(?:history|timeline|evolution)\s+of"
+    r"|over\s+time|compare\s+v?\S+\s+(?:and|with|to)\s+v?\S+"
+    r"|(?:amended|updated|revised|changed)\s+since)",
+    re.IGNORECASE)
+
+
+def wants_history(question: str) -> bool:
+    """A question about how something changed over versions (answered with history, not only the current rule)."""
+    return bool(_HISTORY.search(question))
+
+
 def resolve_versions(results: list[SearchResult], graph: VersionGraph, changes: ChangeIndex, retriever, *,
                      tenant: str, as_of: date | None, query: str, keep: int,
                      timeline: bool = False) -> ResolvedEvidence:

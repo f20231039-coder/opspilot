@@ -114,8 +114,10 @@ def main(argv: list[str] | None = None) -> int:
         resources = {t: {"graph": graphs[t], "changes": ChangeIndex(TenantStore(settings.data_dir, t).load_changes())}
                      for t in tenants}
         build = {"naive": lambda: NaiveSystem(client, embedder, model),
-                 "hybrid": lambda: HybridSystem(client, embedder, model, reranker=reranker),
-                 "full": lambda: FullSystem(client, embedder, model, resources, reranker=reranker)}
+                 "hybrid": lambda: HybridSystem(client, embedder, model, reranker=reranker,
+                                                candidates=settings.retrieval.candidates),
+                 "full": lambda: FullSystem(client, embedder, model, resources, reranker=reranker,
+                                            candidates=settings.retrieval.candidates)}
         try:
             for name in args.systems.split(","):
                 out = run_eval(_QuotaGuarded(build[name](), model_id), items, out=args.results / f"knowledge_{name}.jsonl")

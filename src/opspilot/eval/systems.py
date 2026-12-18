@@ -1,7 +1,7 @@
 """The three knowledge systems the ablation compares, and a graph-backed version oracle.
 
 naive   dense top-5 -> answer; no dates, no graph (baseline/naive_rag.py)
-hybrid  dense + sparse, RRF, rerank -> answer; no validity filter, no version resolution
+hybrid  dense + sparse, RRF (+ rerank when configured) -> answer; no validity filter, no version resolution
 full    hybrid + validity filter at as_of + version resolution and history notes (K7 + K8)
 """
 
@@ -12,7 +12,7 @@ from opspilot.eval.golden import GoldenItem
 from opspilot.eval.run_knowledge_eval import SystemAnswer
 from opspilot.knowledge.answer import compose_answer
 from opspilot.knowledge.asof import resolve_as_of
-from opspilot.knowledge.resolve import ResolvedEvidence, resolve_versions
+from opspilot.knowledge.resolve import ResolvedEvidence, resolve_versions, wants_history
 from opspilot.knowledge.retriever import HybridRetriever
 from opspilot.knowledge.version_graph.graph import VersionGraph
 
@@ -38,8 +38,8 @@ class NaiveSystem:
 class HybridSystem:
     name = "hybrid"
 
-    def __init__(self, client, embedder, model, *, reranker) -> None:
-        self.retriever = HybridRetriever(client, embedder, reranker)
+    def __init__(self, client, embedder, model, *, reranker, candidates: int = 30) -> None:
+        self.retriever = HybridRetriever(client, embedder, reranker, candidates=candidates)
         self.model = model
 
     def answer(self, item: GoldenItem) -> SystemAnswer:
@@ -50,16 +50,16 @@ class HybridSystem:
 class FullSystem:
     name = "full"
 
-    def __init__(self, client, embedder, model, resources: dict, *, reranker) -> None:
+    def __init__(self, client, embedder, model, resources: dict, *, reranker, candidates: int = 30) -> None:
         """resources: tenant -> {"graph": VersionGraph, "changes": ChangeIndex}."""
-        self.retriever = HybridRetriever(client, embedder, reranker)
+        self.retriever = HybridRetriever(client, embedder, reranker, candidates=candidates)
         self.model = model
         self.resources = resources
 
     def answer(self, item: GoldenItem) -> SystemAnswer:
         graph: VersionGraph = self.resources[item.tenant]["graph"]
         as_of = resolve_as_of(item.as_of, graph.calendar, earliest=None)
-        timeline = "timeline" == item.category
+        timeline = wants_history(item.question)  # from the wording, as a real request would be
         hits = self.retriever.search(item.question, tenant=item.tenant, as_of=as_of, k=KEEP,
                                      include_superseded=timeline)
         evidence = resolve_versions(hits, graph, self.resources[item.tenant]["changes"], self.retriever,

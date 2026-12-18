@@ -71,3 +71,10 @@ def test_graph_oracle():
     assert not oracle.is_valid("tenant_b", "kyc_2016", date(2026, 1, 1))
     assert oracle.is_valid("tenant_b", "unknown_doc", date(2026, 1, 1))
     assert oracle.replacements("tenant_b", "kyc_2016", date(2026, 1, 1)) == ["kyc_2025"]
+
+
+def test_systems_take_the_candidate_count_from_the_caller():
+    from opspilot.eval.systems import FullSystem, HybridSystem
+
+    assert HybridSystem(None, None, None, reranker=None, candidates=20).retriever.candidates == 20
+    assert FullSystem(None, None, None, {}, reranker=None, candidates=20).retriever.candidates == 20

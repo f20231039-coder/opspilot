@@ -109,3 +109,29 @@ def test_citation_carries_status_note():
     assert citation_for(result(DEP), GRAPH).status_note == "deprecated in v2.0"
     assert citation_for(result(V2), GRAPH).status_note is None
     assert citation_for(result(V1), None).status == "superseded"  # from the indexed document alone
+
+
+def test_history_questions_are_recognised_by_their_wording():
+    from opspilot.knowledge.resolve import wants_history
+
+    for q in ("How did field aliases change in the new major version?",
+              "What changed between version 3 and version 4 of the config API?",
+              "How has the outsourcing guideline been amended since March?",
+              "Show me the history of the settings module",
+              "How has error handling evolved over time?",
+              "What happened to the Schema class after the upgrade?",
+              "Compare v1 and v2 handling of defaults"):
+        assert wants_history(q), q
+    for q in ("How do I declare an alias for a field?",
+              "What is the current KYC limit for small wallets?",
+              "Which settings class should I import?",
+              "Explain how validation works"):
+        assert not wants_history(q), q
+
+
+def test_full_system_does_not_read_the_golden_category(monkeypatch):
+    import inspect
+
+    from opspilot.eval import systems
+
+    assert "item.category" not in inspect.getsource(systems.FullSystem.answer)
