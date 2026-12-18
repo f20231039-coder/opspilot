@@ -1,0 +1,12 @@
+# Registered tools (default deny: a tool not listed here is never visible to any agent).
+# risk: read | write. Every write tool needs approval. min_role: viewer < operator < approver < admin.
+# A tool is shown to an agent only if: registered here, in the tenant's allowed_tools, the user's role
+# is >= min_role, it belongs to that agent's toolset, and its pin (admin-approved hash) still matches.
+versioned-knowledge.ask:           {risk: read,  min_role: viewer,   approval: false}
+versioned-knowledge.get_document:  {risk: read,  min_role: viewer,   approval: false}
+versioned-knowledge.get_timeline:  {risk: read,  min_role: viewer,   approval: false}
+versioned-knowledge.list_changes:  {risk: read,  min_role: viewer,   approval: false}
+company-data.describe_schema:      {risk: read,  min_role: operator, approval: false}
+company-data.run_select:           {risk: read,  min_role: operator, approval: false}
+github.create_issue:               {risk: write, min_role: operator, approval: true}
+github.add_issue_comment:          {risk: write, min_role: operator, approval: true}

@@ -12,6 +12,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 TENANTS_FILE = Path("configs/tenants.yaml")
 Role = Literal["viewer", "operator", "approver", "admin"]
+ROLE_ORDER: tuple[Role, ...] = ("viewer", "operator", "approver", "admin")
+
+
+def role_at_least(role: Role, minimum: Role) -> bool:
+    return ROLE_ORDER.index(role) >= ROLE_ORDER.index(minimum)
 
 
 class UnknownUser(LookupError):

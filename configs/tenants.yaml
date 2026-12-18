@@ -11,7 +11,7 @@ tenant_a:
     - {user_id: orbit-operator, role: operator}
     - {user_id: orbit-approver, role: approver}
     - {user_id: orbit-admin, role: admin}
-  allowed_tools: [versioned-knowledge.ask, company-data.run_select, github.create_issue]
+  allowed_tools: [versioned-knowledge.*, company-data.*, github.create_issue, github.add_issue_comment]
   sql_tables: [customers, orders, order_items, order_payments, order_reviews, products, sellers,
                product_category_translation, synthetic_deployments, synthetic_api_errors]
 tenant_b:
@@ -25,5 +25,5 @@ tenant_b:
     - {user_id: kestrel-operator, role: operator}
     - {user_id: kestrel-approver, role: approver}
     - {user_id: kestrel-admin, role: admin}
-  allowed_tools: [versioned-knowledge.ask, company-data.run_select, github.create_issue]
+  allowed_tools: [versioned-knowledge.*, company-data.*]   # no GitHub: Kestrel Pay has no sandbox repo
   sql_tables: [synthetic_merchants, synthetic_kyc_status, synthetic_transactions]
