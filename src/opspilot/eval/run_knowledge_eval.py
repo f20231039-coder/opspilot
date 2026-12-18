@@ -23,12 +23,19 @@ class SystemAnswer:
     abstained: bool
     cost_usd: float = 0.0
     extra: dict = field(default_factory=dict)
+    evidence_doc_ids: list[str] = field(default_factory=list)
 
 
 class KnowledgeSystem(Protocol):
     name: str
 
     def answer(self, item: GoldenItem) -> SystemAnswer: ...
+
+
+def single_model(settings):
+    """Settings for an eval run: no fallback, so every row of a run comes from the same model and a
+    quota stop is a clean stop (re-run later) rather than a silent switch to the paid fallback."""
+    return settings.model_copy(update={"models": settings.models.model_copy(update={"fallback": None})})
 
 
 def read_rows(path: Path) -> list[EvalRow]:
@@ -53,7 +60,7 @@ def run_eval(system: KnowledgeSystem, items: list[GoldenItem], *, out: Path) -> 
             return out
         row = EvalRow(id=item.id, system=system.name, answer=got.answer, cited_doc_ids=got.cited_doc_ids,
                       abstained=got.abstained, latency_s=round(time.perf_counter() - start, 3),
-                      cost_usd=got.cost_usd)
+                      cost_usd=got.cost_usd, evidence_doc_ids=got.evidence_doc_ids)
         with out.open("a", encoding="utf-8") as f:
             f.write(json.dumps(row.model_dump()) + "\n")
     return out
@@ -77,10 +84,17 @@ def main(argv: list[str] | None = None) -> int:
 
     from opspilot.common.config import get_settings
     from opspilot.common.llm import enable_llm_cache, get_chat_model, start_run
+    from opspilot.eval.compare import mean_ci
     from opspilot.eval.golden import freeze, load_golden
-    from opspilot.eval.metrics import compute_metrics
-    from opspilot.eval.report import ORDER, ablation_markdown
-    from opspilot.eval.systems import FullSystem, GraphOracle, HybridSystem, NaiveSystem
+    from opspilot.eval.metrics import compute_metrics, item_scores, retrieval_metrics
+    from opspilot.eval.report import EXTRA, ORDER, ablation_markdown
+    from opspilot.eval.systems import (
+        AgenticSystem,
+        FullSystem,
+        GraphOracle,
+        HybridSystem,
+        NaiveSystem,
+    )
     from opspilot.ingest.corpus import TenantStore
     from opspilot.knowledge.embed import embedder_from_settings
     from opspilot.knowledge.qdrant_store import open_client
@@ -96,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--report-only", action="store_true")
     args = parser.parse_args(argv)
 
-    settings = get_settings()
+    settings = single_model(get_settings())
     items = load_golden(args.golden)
     digest = freeze(args.golden, args.results / "golden_freeze.txt")
     if args.limit:
@@ -108,7 +122,7 @@ def main(argv: list[str] | None = None) -> int:
         start_run(settings, cap_usd=settings.models.max_cost_usd_per_eval_run)
         client = open_client(settings)
         embedder = embedder_from_settings(settings)
-        reranker = reranker_from_settings(settings)
+        reranker = reranker_from_settings(settings, embedder=embedder)
         model_id = settings.models.small
         model = get_chat_model("small", settings=settings)
         resources = {t: {"graph": graphs[t], "changes": ChangeIndex(TenantStore(settings.data_dir, t).load_changes())}
@@ -117,7 +131,11 @@ def main(argv: list[str] | None = None) -> int:
                  "hybrid": lambda: HybridSystem(client, embedder, model, reranker=reranker,
                                                 candidates=settings.retrieval.candidates),
                  "full": lambda: FullSystem(client, embedder, model, resources, reranker=reranker,
-                                            candidates=settings.retrieval.candidates)}
+                                            candidates=settings.retrieval.candidates,
+                                            verify_quotes=settings.retrieval.quote_verified),
+                 "agentic": lambda: AgenticSystem(client, embedder, model, resources, reranker=reranker,
+                                                  candidates=settings.retrieval.candidates,
+                                                  settings=settings.model_copy(deep=True))}
         try:
             for name in args.systems.split(","):
                 out = run_eval(_QuotaGuarded(build[name](), model_id), items, out=args.results / f"knowledge_{name}.jsonl")
@@ -125,13 +143,17 @@ def main(argv: list[str] | None = None) -> int:
         finally:
             client.close()
     oracle = GraphOracle(graphs)
-    results = {}
-    for name in ORDER:
+    results, strict, retrieval = {}, {}, {}
+    for name in ORDER + EXTRA:
         path = args.results / f"knowledge_{name}.jsonl"
         if path.exists():
-            results[name] = compute_metrics(read_rows(path), items, oracle)
+            rows = read_rows(path)
+            results[name] = compute_metrics(rows, items, oracle)
+            strict[name] = mean_ci(item_scores(rows, items, oracle, "strict"))
+            retrieval[name] = retrieval_metrics(rows, items, oracle)
     report = args.results / "knowledge_ablation.md"
-    report.write_text(ablation_markdown(results, golden_sha=digest, items=len(items)), encoding="utf-8")
+    report.write_text(ablation_markdown(results, golden_sha=digest, items=len(items), strict=strict,
+                                        retrieval=retrieval), encoding="utf-8")
     print(f"report -> {report}")
     return 0
 

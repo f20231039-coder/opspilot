@@ -19,9 +19,15 @@ from opspilot.knowledge.version_graph.graph import VersionGraph
 KEEP = 5
 
 
-def _answer(question: str, evidence: ResolvedEvidence, model, as_of: str | None) -> SystemAnswer:
-    out = compose_answer(question, evidence, model=model, as_of=as_of)
-    return SystemAnswer(answer=out.answer, cited_doc_ids=[c.doc_id for c in out.citations], abstained=out.abstained)
+def _evidence_ids(evidence: ResolvedEvidence | None) -> list[str]:
+    return list(dict.fromkeys(r.document.doc_id for r in evidence.chunks)) if evidence else []
+
+
+def _answer(question: str, evidence: ResolvedEvidence, model, as_of: str | None, *,
+            verify_quotes: bool = False) -> SystemAnswer:
+    out = compose_answer(question, evidence, model=model, as_of=as_of, verify_quotes=verify_quotes)
+    return SystemAnswer(answer=out.answer, cited_doc_ids=[c.doc_id for c in out.citations], abstained=out.abstained,
+                        evidence_doc_ids=_evidence_ids(evidence))
 
 
 class NaiveSystem:
@@ -50,7 +56,9 @@ class HybridSystem:
 class FullSystem:
     name = "full"
 
-    def __init__(self, client, embedder, model, resources: dict, *, reranker, candidates: int = 30) -> None:
+    def __init__(self, client, embedder, model, resources: dict, *, reranker, candidates: int = 30,
+                 verify_quotes: bool = False) -> None:
+        self.verify_quotes = verify_quotes
         """resources: tenant -> {"graph": VersionGraph, "changes": ChangeIndex}."""
         self.retriever = HybridRetriever(client, embedder, reranker, candidates=candidates)
         self.model = model
@@ -65,7 +73,36 @@ class FullSystem:
         evidence = resolve_versions(hits, graph, self.resources[item.tenant]["changes"], self.retriever,
                                     tenant=item.tenant, as_of=as_of, query=item.question, keep=KEEP,
                                     timeline=timeline)
-        return _answer(item.question, evidence, self.model, as_of.isoformat() if as_of else None)
+        return _answer(item.question, evidence, self.model, as_of.isoformat() if as_of else None,
+                       verify_quotes=self.verify_quotes)
+
+
+class AgenticSystem:
+    """The A1 knowledge sub-graph: analyze -> retrieve -> resolve -> grade -> (rewrite -> retrieve)* -> answer,
+    i.e. full plus a corrective loop. One model for every step, the same one the other systems answer with,
+    so the comparison isolates the loop."""
+
+    name = "agentic"
+
+    def __init__(self, client, embedder, model, resources: dict, *, reranker, candidates: int = 30, settings=None) -> None:
+        from opspilot.agents.subgraphs.knowledge import KnowledgeDeps, build_knowledge_graph
+        from opspilot.common.config import Settings
+
+        retriever = HybridRetriever(client, embedder, reranker, candidates=candidates)
+        settings = settings or Settings()
+        settings.retrieval.keep = KEEP
+        deps = KnowledgeDeps(retriever=retriever, graph_for=lambda t: resources[t]["graph"],
+                             changes_for=lambda t: resources[t]["changes"],
+                             calendar_for=lambda t: resources[t]["graph"].calendar,
+                             small=model, strong=model, settings=settings)
+        self.graph = build_knowledge_graph(deps)
+
+    def answer(self, item: GoldenItem) -> SystemAnswer:
+        out = self.graph.invoke({"question": item.question, "tenant": item.tenant, "as_of_raw": item.as_of})
+        a = out["answer"]
+        return SystemAnswer(answer=a.answer, cited_doc_ids=[c.doc_id for c in a.citations], abstained=a.abstained,
+                            evidence_doc_ids=_evidence_ids(out.get("evidence")),
+                            extra={"rewrites": out.get("rewrites", 0)})
 
 
 class GraphOracle:

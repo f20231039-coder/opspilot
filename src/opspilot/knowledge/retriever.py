@@ -56,11 +56,13 @@ def build_filter(tenant: str, *, as_of: date | None, filters: Filters | None, do
 
 class HybridRetriever:
     def __init__(self, client: QdrantClient, embedder: Embedder, reranker: Reranker | None = None, *,
-                 candidates: int = 30) -> None:
+                 candidates: int = 30, rerank_top: int | None = None) -> None:
         self.client = client
         self.embedder = embedder
         self.reranker = reranker
         self.candidates = candidates
+        # rerank only the first N fused candidates (None = all); a reranker may bring its own N
+        self.rerank_top = rerank_top if rerank_top is not None else getattr(reranker, "top", None)
 
     def search(self, query: str, *, tenant: str, as_of: date | None, k: int = 8, filters: Filters | None = None,
                doc_ids: list[str] | None = None, include_superseded: bool = False) -> list[SearchResult]:
@@ -89,7 +91,9 @@ class HybridRetriever:
                    for p in points]
         results = [r for r in results if r.chunk.tenant == tenant == r.document.tenant]  # never cross tenants
         if self.reranker and results:
-            scores = self.reranker.score(query, [f"{r.chunk.header}\n{r.chunk.text}" for r in results])
-            results = [SearchResult(r.chunk, r.document, float(s)) for r, s in zip(results, scores, strict=True)]
-            results.sort(key=lambda r: r.score, reverse=True)
+            head, tail = (results[:self.rerank_top], results[self.rerank_top:]) if self.rerank_top else (results, [])
+            scores = self.reranker.score(query, [f"{r.chunk.header}\n{r.chunk.text}" for r in head])
+            head = [SearchResult(r.chunk, r.document, float(s)) for r, s in zip(head, scores, strict=True)]
+            head.sort(key=lambda r: r.score, reverse=True)
+            results = head + tail
         return results[:k]

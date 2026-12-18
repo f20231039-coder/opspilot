@@ -146,6 +146,7 @@ def build_knowledge_graph(deps: KnowledgeDeps) -> CompiledStateGraph:
                                               abstained=True)}
         as_of = state.get("as_of")
         return {"answer": compose_answer(state["question"], evidence, model=deps.strong,
+                                         verify_quotes=retrieval.quote_verified,
                                          as_of=as_of.isoformat() if as_of else None)}
 
     def after_analyze(state: KnowledgeState) -> str:

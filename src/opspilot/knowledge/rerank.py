@@ -28,8 +28,31 @@ class CrossEncoderReranker:
 BGEReranker = CrossEncoderReranker  # the plan's name; the model comes from settings
 
 
-def reranker_from_settings(settings) -> CrossEncoderReranker | None:
-    """The configured cross-encoder, or None when reranking is off (retrieval keeps the fused order)."""
+class M3Rescorer:
+    """BGE-M3's own query-passage score: a weighted sum of its dense, sparse (lexical) and multi-vector
+    (ColBERT, token-level) scores, computed on the fly for the candidates (the multi-vectors are not
+    stored: ~4 GB for tenant_a). Reuses the embedder's loaded model, so no extra download or memory."""
+
+    def __init__(self, model, *, weights: tuple[float, float, float] = (0.4, 0.2, 0.4), max_length: int = 512,
+                 batch_size: int = 8, top: int | None = None) -> None:
+        self.model, self.weights, self.max_length, self.batch_size = model, weights, max_length, batch_size
+        self.top = top  # how many fused candidates to rescore (the retriever reads it)
+
+    def score(self, query: str, texts: list[str]) -> list[float]:
+        if not texts:
+            return []
+        out = self.model.compute_score([(query, t) for t in texts], weights_for_different_modes=list(self.weights),
+                                       max_passage_length=self.max_length, batch_size=self.batch_size)
+        return [float(s) for s in out["colbert+sparse+dense"]]
+
+
+def reranker_from_settings(settings, *, embedder=None):
+    """The configured reranker, or None when reranking is off (retrieval keeps the fused order).
+
+    `retrieval.multivector_candidates` (plan Q3) selects BGE-M3 multi-vector rescoring on the embedder's model."""
+    if settings.retrieval.multivector_candidates and embedder is not None:
+        return M3Rescorer(embedder._model, max_length=settings.retrieval.reranker_max_length,
+                          top=settings.retrieval.multivector_candidates)
     if not settings.retrieval.reranker_model:
         return None
     return CrossEncoderReranker(settings.retrieval.reranker_model, model_dir=settings.models_dir,

@@ -95,8 +95,9 @@ def deps_from_settings() -> KnowledgeDeps:  # pragma: no cover - needs the built
     settings = get_settings()
     store = cache(lambda t: TenantStore(settings.data_dir, t))
     graph_for = cache(lambda t: VersionGraph.load(store(t).graph_path))
-    retriever = HybridRetriever(open_client(settings), embedder_from_settings(settings),
-                                reranker_from_settings(settings), candidates=settings.retrieval.candidates)
+    embedder = embedder_from_settings(settings)
+    retriever = HybridRetriever(open_client(settings), embedder, reranker_from_settings(settings, embedder=embedder),
+                                candidates=settings.retrieval.candidates)
     return KnowledgeDeps(retriever=retriever, graph_for=graph_for,
                          changes_for=cache(lambda t: ChangeIndex(store(t).load_changes())),
                          calendar_for=lambda t: graph_for(t).calendar,

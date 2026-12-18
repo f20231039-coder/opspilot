@@ -66,3 +66,50 @@ def test_evidence_is_spotlighted_and_notes_become_history():
 def test_model_abstention_is_respected():
     out = compose_answer("q?", evidence(result("a", "A")), model=FakeModel(answer="", cited=[], abstain=True))
     assert out.abstained
+
+
+TEXT_A = "Use the @field_validator decorator to validate a single field.\nIt replaces @validator."
+TEXT_B = "Models are exported with model_dump()."
+
+
+def test_verified_quote_keeps_its_citation():
+    model = FakeModel(answer="Use @field_validator [E1].", cited=["E1"], abstain=False,
+                      quotes=[{"id": "E1", "text": "Use the  @field_validator decorator to validate a single field."}])
+    out = compose_answer("q?", evidence(result("a", TEXT_A)), model=model, verify_quotes=True)
+    assert [c.doc_id for c in out.citations] == ["a"] and not out.abstained
+
+
+def test_citation_whose_quote_is_not_in_its_evidence_is_dropped():
+    model = FakeModel(answer="x [E1] [E2].", cited=["E1", "E2"], abstain=False,
+                      quotes=[{"id": "E1", "text": "It replaces @validator."},
+                              {"id": "E2", "text": "Models are validated with model_validate()."}])
+    out = compose_answer("q?", evidence(result("a", TEXT_A), result("b", TEXT_B)), model=model, verify_quotes=True)
+    assert [c.doc_id for c in out.citations] == ["a"]
+
+
+def test_quotes_with_ellipses_match_each_fragment_and_html_escapes_are_undone():
+    text = "Fields with a default are optional... the value <must> be valid."
+    model = FakeModel(answer="x [E1].", cited=["E1"], abstain=False,
+                      quotes=[{"id": "E1", "text": "Fields with a default are optional … the value &lt;must&gt; be valid."}])
+    out = compose_answer("q?", evidence(result("a", text)), model=model, verify_quotes=True)
+    assert not out.abstained
+
+
+def test_no_verified_quote_abstains():
+    model = FakeModel(answer="x [E1].", cited=["E1"], abstain=False, quotes=[])
+    out = compose_answer("q?", evidence(result("a", TEXT_A)), model=model, verify_quotes=True)
+    assert out.abstained and out.citations == []
+
+
+def test_too_short_quotes_do_not_count():
+    model = FakeModel(answer="x [E1].", cited=["E1"], abstain=False, quotes=[{"id": "E1", "text": "the"}])
+    assert compose_answer("q?", evidence(result("a", TEXT_A)), model=model, verify_quotes=True).abstained
+
+
+def test_quote_rule_is_in_the_prompt_only_when_verifying():
+    model = FakeModel(answer="x [E1].", cited=["E1"], abstain=False, quotes=[{"id": "E1", "text": TEXT_B}])
+    compose_answer("q?", evidence(result("a", TEXT_B)), model=model, verify_quotes=True)
+    assert "quotes" in model.messages[0][1]
+    model = FakeModel(answer="x [E1].", cited=["E1"], abstain=False)
+    compose_answer("q?", evidence(result("a", TEXT_B)), model=model)
+    assert "word for word" not in model.messages[0][1]

@@ -145,3 +145,16 @@ def test_sync_refreshes_document_fields_of_kept_chunks():
     sync_chunks(client, FakeEmbedder(), "tenant_b", [(B_ITEMS[0][0], reopened), B_ITEMS[1]])
     points = {p.payload["doc_id"]: p.payload for p in client.scroll(collection_for("tenant_b"), with_payload=True)[0]}
     assert points["kyc_2016"]["status"] == "current" and points["kyc_2016"]["valid_to_ord"] == OPEN_ORDINAL
+
+
+def test_chunk_context_is_embedded_and_a_new_context_re_embeds_the_chunk():
+    from opspilot.knowledge.qdrant_store import embed_text, sync_chunks
+
+    plain = chunk(PYD, "pydantic", "Pydantic is fast.")
+    with_ctx = plain.model_copy(update={"context": "From the Pydantic overview page, on performance."})
+    assert embed_text(plain) == f"{plain.header}\nPydantic is fast."
+    assert embed_text(with_ctx) == f"{plain.header}\nFrom the Pydantic overview page, on performance.\nPydantic is fast."
+    client = QdrantClient(":memory:")
+    sync_chunks(client, FakeEmbedder(), "tenant_a", [(plain, PYD)])
+    again = CountingEmbedder()
+    assert sync_chunks(client, again, "tenant_a", [(with_ctx, PYD)]) == (1, 0, 0) and again.encoded == 1

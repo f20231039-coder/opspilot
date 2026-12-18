@@ -111,6 +111,10 @@ def run_ingest(tenant: str, *, steps: set[str], refresh: bool = False, settings:
                 report.unresolved = len(graph.unresolved())
             elif step == "chunk":
                 chunks = [c for d in docs if d.doc_id in parsed for c in chunk_document(d, parsed[d.doc_id])]
+                if settings.retrieval.chunk_context:  # contexts written by `python -m opspilot.ingest.contextualize`
+                    from opspilot.ingest.contextualize import ContextCache, apply_contexts
+
+                    chunks = apply_contexts(chunks, ContextCache(store.root / "chunk_contexts.jsonl"))
                 store.save_chunks(chunks)
                 report.chunks = len(chunks)
             elif step == "index":

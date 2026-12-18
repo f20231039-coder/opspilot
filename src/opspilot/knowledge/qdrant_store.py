@@ -76,7 +76,7 @@ def index_chunks(client: QdrantClient, embedder: Embedder, tenant: str,
     _ensure(client, name, embedder.dim)
     for start in range(0, len(items), UPSERT_BATCH):
         batch = items[start:start + UPSERT_BATCH]
-        vectors = embedder.encode([_embed_text(c) for c, _ in batch])
+        vectors = embedder.encode([embed_text(c) for c, _ in batch])
         client.upsert(name, points=[
             models.PointStruct(
                 id=point_id(tenant, c.chunk_id),
@@ -105,8 +105,9 @@ def refresh_validity(client: QdrantClient, tenant: str, documents: dict[str, Doc
     return len(indexed & set(documents))
 
 
-def _embed_text(chunk: Chunk) -> str:
-    return f"{chunk.header}\n{chunk.text}"
+def embed_text(chunk: Chunk) -> str:
+    """What a chunk is embedded from: header, optional context, text."""
+    return "\n".join(x for x in (chunk.header, chunk.context, chunk.text) if x)
 
 
 def _indexed(client: QdrantClient, name: str) -> dict[str, str]:
@@ -116,8 +117,7 @@ def _indexed(client: QdrantClient, name: str) -> dict[str, str]:
     while True:
         points, offset = client.scroll(name, limit=1024, offset=offset, with_payload=["chunk"], with_vectors=False)
         for p in points:
-            c = p.payload["chunk"]
-            out[str(p.id)] = f"{c['header']}\n{c['text']}"
+            out[str(p.id)] = embed_text(Chunk.model_validate(p.payload["chunk"]))
         if offset is None:
             return out
 
@@ -132,13 +132,13 @@ def sync_chunks(client: QdrantClient, embedder: Embedder, tenant: str,
     name = collection_for(tenant)
     existing = _indexed(client, name) if client.collection_exists(name) else {}
     wanted = {point_id(tenant, c.chunk_id): (c, d) for c, d in items}
-    changed = [(c, d) for pid, (c, d) in wanted.items() if existing.get(pid) != _embed_text(c)]
+    changed = [(c, d) for pid, (c, d) in wanted.items() if existing.get(pid) != embed_text(c)]
     stale = [pid for pid in existing if pid not in wanted]
     if changed:
         index_chunks(client, embedder, tenant, changed)
     if stale:
         client.delete(name, points_selector=models.PointIdsList(points=stale))
-    kept = {d.doc_id: d for pid, (c, d) in wanted.items() if existing.get(pid) == _embed_text(c)}
+    kept = {d.doc_id: d for pid, (c, d) in wanted.items() if existing.get(pid) == embed_text(c)}
     if kept:
         refresh_validity(client, tenant, kept)
     return len(changed), len(stale), len(wanted) - len(changed)

@@ -100,6 +100,7 @@ class Chunk(BaseModel):
     header: str
     page: int | None
     language: Language
+    context: str | None = None  # model-written context embedded with the chunk (contextual retrieval)
 
 
 class Edge(BaseModel):

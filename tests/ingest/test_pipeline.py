@@ -137,3 +137,19 @@ def test_registry_names_rbi_and_nothing_else_imports_adapters():
     from opspilot.ingest.adapters import ADAPTERS
 
     assert {"rbi_slice", "pydantic_docs"} <= set(ADAPTERS)
+
+
+def test_chunk_step_attaches_cached_contexts_only_when_enabled(tmp_path):
+    from opspilot.ingest.contextualize import ContextCache
+    from opspilot.ingest.corpus import TenantStore
+
+    run(tmp_path, {"fetch", "parse", "graph", "chunk"})
+    store = TenantStore(tmp_path, "tenant_a")
+    first = store.load_chunks()[0]
+    ContextCache(store.root / "chunk_contexts.jsonl").put(first, "Written context.")
+    run(tmp_path, {"chunk"})
+    assert all(c.context is None for c in store.load_chunks())        # off by default
+    run_ingest("tenant_a", steps={"chunk"}, tenants={"tenant_a": CFG}, adapters={"fake": FakeAdapter},
+               settings=Settings(data_dir=tmp_path, retrieval={"chunk_context": True}))
+    got = {c.chunk_id: c.context for c in store.load_chunks()}
+    assert got[first.chunk_id] == "Written context." and sum(v is not None for v in got.values()) == 1

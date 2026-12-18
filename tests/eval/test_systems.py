@@ -78,3 +78,69 @@ def test_systems_take_the_candidate_count_from_the_caller():
 
     assert HybridSystem(None, None, None, reranker=None, candidates=20).retriever.candidates == 20
     assert FullSystem(None, None, None, {}, reranker=None, candidates=20).retriever.candidates == 20
+
+
+class AgentModel:
+    """Answers the knowledge sub-graph's structured calls by schema; grades as told."""
+
+    def __init__(self, grades=("sufficient",)):
+        self.grades, self.calls = list(grades), []
+
+    def with_structured_output(self, schema):
+        model = self
+
+        class Bound:
+            def invoke(self, messages):
+                model.calls.append(schema.__name__)
+                if schema.__name__ == "Analysis":
+                    return schema(query="full KYC PPI wallet due diligence", as_of_raw=None, filters={})
+                if schema.__name__ == "Grade":
+                    g = model.grades.pop(0) if len(model.grades) > 1 else model.grades[0]
+                    return schema(grade=g, reason="r")
+                if schema.__name__ == "Rewrite":
+                    return schema(query="wallet due diligence")
+                return schema(answer="See [E1].", cited=["E1"], abstain=False)
+        return Bound()
+
+
+def test_agentic_runs_the_corrective_loop_and_resolves_versions():
+    from opspilot.eval.systems import AgenticSystem
+
+    model = AgentModel(grades=("insufficient", "sufficient"))
+    got = AgenticSystem(client(), FakeEmbedder(), model, resources(), reranker=None).answer(ITEM)
+    assert got.cited_doc_ids == ["kyc_2025"] and "Rewrite" in model.calls
+    assert got.evidence_doc_ids and got.evidence_doc_ids[0] == "kyc_2025"
+
+
+def test_agentic_abstains_when_evidence_stays_insufficient():
+    from opspilot.eval.systems import AgenticSystem
+
+    got = AgenticSystem(client(), FakeEmbedder(), AgentModel(grades=("insufficient",)), resources(),
+                        reranker=None).answer(ITEM)
+    assert got.abstained and got.cited_doc_ids == []
+
+
+def test_systems_record_the_ranked_evidence_documents():
+    got = FullSystem(client(), FakeEmbedder(), FakeModel(), resources(), reranker=None).answer(ITEM)
+    assert got.evidence_doc_ids == ["kyc_2025"]
+
+
+def test_eval_runs_use_one_model_without_the_paid_fallback():
+    from opspilot.common.config import ModelSettings, Settings
+    from opspilot.eval.run_knowledge_eval import single_model
+
+    s = Settings(models=ModelSettings(small="google_genai:s", strong="google_genai:g", fallback="bedrock_mantle:m"))
+    assert single_model(s).models.fallback is None and single_model(s).models.small == "google_genai:s"
+    assert s.models.fallback == "bedrock_mantle:m"  # the caller's settings are untouched
+
+
+def test_full_system_can_require_verified_quotes():
+    unverified = FullSystem(client(), FakeEmbedder(), FakeModel(), resources(), reranker=None, verify_quotes=True)
+    assert unverified.answer(ITEM).abstained   # FakeModel cites E1 but quotes nothing
+    assert not FullSystem(client(), FakeEmbedder(), FakeModel(), resources(), reranker=None).answer(ITEM).abstained
+
+
+def test_quote_verification_setting_is_off_by_default():
+    from opspilot.common.config import Settings
+
+    assert Settings().retrieval.quote_verified is False

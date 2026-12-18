@@ -48,6 +48,11 @@ class RetrievalSettings(BaseModel):
     # did not beat dense+sparse fusion (gold in top 5: 33/40 fused, 31/40 MiniLM@30, 33/40 MiniLM@20).
     reranker_model: str | None = None
     reranker_max_length: int = 256
+    # rescore the top N with BGE-M3 dense+sparse+ColBERT (plan Q3). Off: on the 4-core CPU it adds 17 s p50
+    # per question at N=10 (26 s at 15, 52 s at 30; measured 2026-12-18), far over the 1.5 s budget
+    multivector_candidates: int | None = None
+    chunk_context: bool = False
+    quote_verified: bool = False  # keep only citations whose quoted sentence is in the evidence (plan Q2)  # embed model-written chunk contexts (plan Q5); needs the contextualize job
     embed_batch_size: int = 8
     candidates: int = 30
     keep: int = 8
