@@ -73,3 +73,16 @@ def test_seed_all_builds_both_company_databases(tmp_path):
     assert report["tenant_a"]["orders"] == 2 and report["tenant_a"]["synthetic_deployments"] > 0
     assert report["tenant_b"]["synthetic_merchants"] > 0
     assert (tmp_path / "tenant_a" / "company.sqlite").exists() and (tmp_path / "tenant_b" / "company.sqlite").exists()
+
+
+def test_the_planted_bad_release_is_the_only_payments_deploy_near_it(tmp_path):
+    from datetime import datetime, timedelta
+
+    db = orders_db(tmp_path / "a.sqlite")
+    seed_tenant_a_synthetic(db)
+    con = sqlite3.connect(db)
+    bad = datetime.fromisoformat(con.execute(
+        "select deployed_at from synthetic_deployments where service='payments' and version='2.9.0'").fetchone()[0])
+    near = con.execute("select version from synthetic_deployments where service='payments' and deployed_at between ? and ?",
+                       ((bad - timedelta(hours=24)).isoformat(" "), (bad + timedelta(hours=24)).isoformat(" "))).fetchall()
+    assert near == [("2.9.0",)]

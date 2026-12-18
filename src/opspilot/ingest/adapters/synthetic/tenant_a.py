@@ -37,6 +37,8 @@ def seed_tenant_a_synthetic(db_path: Path, *, seed: int = 42) -> dict[str, int]:
                     "deployed_at TEXT, deployer TEXT)")
         con.execute("CREATE TABLE synthetic_api_errors (ts TEXT, service TEXT, endpoint TEXT, status_code INTEGER, "
                     "error_type TEXT, count INTEGER)")
+        incident_at = now - timedelta(days=3, hours=4)
+        quiet = (incident_at - timedelta(hours=24), incident_at + timedelta(hours=24))
         deploys = []
         for service in SERVICES:
             minor, patch = rng.randint(1, 4), 0
@@ -45,9 +47,10 @@ def seed_tenant_a_synthetic(db_path: Path, *, seed: int = 42) -> dict[str, int]:
                 t += timedelta(hours=rng.randint(30, 120))
                 if t >= now - timedelta(hours=6):
                     break
+                if service == "payments" and quiet[0] <= t <= quiet[1]:
+                    continue  # keep the bad release the only payments deploy near the incident
                 patch += 1
                 deploys.append((service, f"2.{minor}.{patch}", t, rng.choice(DEPLOYERS)))
-        incident_at = now - timedelta(days=3, hours=4)
         deploys.append(("payments", "2.9.0", incident_at, "diego.rocha"))  # the planted bad release
         deploys.sort(key=lambda d: (d[2], d[0]))
         con.executemany("INSERT INTO synthetic_deployments VALUES (?, ?, ?, ?, ?)",
