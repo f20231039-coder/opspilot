@@ -66,7 +66,10 @@ It is the author's flagship project. Its versioned-knowledge module serves two c
 | _open_ | Judge model (different family; not Gemma/Gemini) | Before Phase 4; Bedrock once unlocked |
 | 2026-12-16 | Bedrock region = ap-southeast-2 (Sydney): the AWS Free-plan project is locked to this region (console: "Region Mumbai unavailable"); restricted IAM user `opspilot-bedrock` (invoke/list only) | Only allowed region; 40 text models incl. Nova, Mistral, Qwen, gpt-oss, DeepSeek, Gemma |
 | 2026-12-16 | AWS account is on the Free plan ($100 credits, ~100 days, ends ~2027-03-26); no cross-region inference → use plain regional model ids | Account facts |
-| _blocked_ | Bedrock invocation returns "ValidationException: Operation not allowed" for every model (account-level, new account); console playground fails the same way (account-level); support case opened 2026-12-16 (Account Activation → Bedrock Allowlisting) | Gemini covers everything until unlocked |
+| 2026-12-18 (superseded) | Bedrock invocation returns "ValidationException: Operation not allowed" for every model (account-level, new account); console playground fails the same way (account-level); support case opened 2026-12-16 (Account Activation → Bedrock Allowlisting) | Gemini covers everything until unlocked |
+| 2026-12-18 | Bedrock via the Mantle endpoint (OpenAI-compatible) with a Bedrock API key on `opspilot-bedrock` (+ `bedrock:CallWithBearerToken`, `bedrock-mantle:CreateInference/CallWithBearerToken/ListModels`); the standard runtime API stays blocked; Mantle region `ap-south-1` (Mumbai, median 0.53 s) | The Free-plan region lock does not cover Mantle; if AWS closes that, switch `mantle_region` to ap-southeast-2 |
+| 2026-12-18 | Fallback model = Mistral Large 3 (`bedrock_mantle:mistral.mistral-large-3-675b-instruct`), priced $0.60/$1.80 per 1M; backup Qwen3-Next 80B. Benchmarked 13 models on 20 golden items: Mistral 20/20 twice (p50 0.7–0.8 s); Qwen3-Next/235B 20/20 slower; DeepSeek 18, Kimi 17, GLM 16, Nemotron Nano 15, gpt-oss-120b 12, gpt-oss-20b 1; Nemotron Super never replied | Most accurate and fastest; ~$0.0013 per answer |
+| 2026-12-18 | Cost caps enforced: $0.05 per run (~38 fallback answers), $0.50 per eval run; a paid model without a price is refused | Gemini stays free; Bedrock is fallback only |
 | _open_ | Tenant A corpus final choice | Decide at Week 0 after license and migration-guide check |
 | _open_ | Auth approach beyond seeded demo users | Only if time; seeded users are enough for the demo |
 
@@ -112,7 +115,9 @@ It is the author's flagship project. Its versioned-knowledge module serves two c
 ## 8. Results (fill in as measured)
 | Item | Value |
 |---|---|
-| Version-edge precision (50 sampled) | – |
+| Version-edge precision (50 sampled) | 47/50 = 94% (tenant_a, AI-checked; eval/results/edge_precision.md) |
+| Index build, BGE-M3 on CPU (fp32, batch 8) | tenant_a 2,581 chunks in 64 min (CPU shared with test runs); tenant_b 2,266 chunks in 47 min; ~0.8 chunks/s. Re-index is incremental (only new/changed chunks) |
+| Corpus | tenant_a: 172 docs (114 pages, 1 migration guide, 57 release-note docs), 2,808 chunks, 54 edges. tenant_b: 10 docs, 2,266 chunks, 9,449 edges (4,918 to circulars outside the slice, kept as stubs) |
 | Outdated-answer rate: naive / hybrid / full | – / – / – |
 | Citation accuracy: naive / hybrid / full | – / – / – |
 | Faithfulness: naive / hybrid / full | – / – / – |
