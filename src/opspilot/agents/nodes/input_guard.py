@@ -3,6 +3,8 @@
 import re
 import uuid
 
+from langchain_core.runnables import RunnableConfig
+
 from opspilot.agents.state import RunState
 
 INJECTION_PATTERNS = [re.compile(p, re.IGNORECASE) for p in (
@@ -18,10 +20,11 @@ def looks_like_injection(text: str) -> bool:
     return any(p.search(text) for p in INJECTION_PATTERNS)
 
 
-def input_guard(state: RunState) -> dict:
+def input_guard(state: RunState, config: RunnableConfig) -> dict:
     """Attach who is asking. A thread saved by another tenant or user is refused, never resumed.
 
-    Findings from earlier turns of the same thread are kept so a follow-up can build on them.
+    Findings from earlier turns of the same thread are kept so a follow-up can build on them. The run id
+    comes from the trace config (agents.tracing.run_config), so audit events and traces share it.
     """
     ctx = state["tenant_ctx"]
     owner = (state.get("tenant_id"), state.get("user_id"))
@@ -30,5 +33,5 @@ def input_guard(state: RunState) -> dict:
     return {"tenant_id": ctx.tenant_id, "user_id": ctx.user_id, "role": ctx.role, "steps": 0, "retries": 0,
             "findings": dict(state.get("findings") or {}), "notes": [], "proposed_actions": [], "approvals": [],
             "stop": None, "check_problems": [], "abstain_reason": None, "answer": "", "citations": [],
-            "run_id": uuid.uuid4().hex, "pending_action": None,
+            "run_id": (config.get("metadata") or {}).get("run_id") or uuid.uuid4().hex, "pending_action": None,
             "needs_review": looks_like_injection(state["question"])}
