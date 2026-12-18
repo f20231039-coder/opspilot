@@ -68,3 +68,10 @@ def test_provider_credentials_in_dotenv_reach_the_environment(tmp_path, monkeypa
     assert set(exported) == {"GOOGLE_API_KEY", "AWS_BEARER_TOKEN_BEDROCK"}  # names only, never values
     assert {"GOOGLE_API_KEY", "AWS_ACCESS_KEY_ID", "AWS_BEARER_TOKEN_BEDROCK", "AWS_REGION"} <= set(PROVIDER_ENV)
     assert export_provider_env(tmp_path / "missing.env") == []
+
+
+def test_sql_limits_come_from_settings():
+    from opspilot.common.config import Settings
+
+    s = Settings()
+    assert s.sql.max_rows == 200 and s.sql.timeout_s == 5.0

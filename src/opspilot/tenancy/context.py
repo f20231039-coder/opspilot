@@ -37,6 +37,7 @@ class TenantConfig(BaseModel):
     collection: str
     demo_users: list[DemoUser]
     allowed_tools: list[str]
+    sql_tables: list[str] = []  # tables model-written SQL may read (company-data server)
 
 
 class TenantContext(BaseModel):

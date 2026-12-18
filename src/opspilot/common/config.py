@@ -54,6 +54,11 @@ class RetrievalSettings(BaseModel):
     regenerate_limit: int = 2
 
 
+class SqlSettings(BaseModel):
+    max_rows: int = 200     # LIMIT enforced on every model-written query
+    timeout_s: float = 5.0  # a query is aborted after this long
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="OPSPILOT_",
@@ -69,6 +74,7 @@ class Settings(BaseSettings):
     crawler: CrawlerSettings = CrawlerSettings()
     models: ModelSettings = ModelSettings()
     retrieval: RetrievalSettings = RetrievalSettings()
+    sql: SqlSettings = SqlSettings()
 
     @property
     def qdrant_dir(self) -> Path:

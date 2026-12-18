@@ -4,23 +4,26 @@ tenant_a:
   name: tenant_a
   display_name: Orbit Labs
   adapters: [pydantic_docs]          # versioned library docs (Pydantic v1 -> v2)
-  db_path: data/tenant_a/company.db  # Olist e-commerce data
-  collection: tenant_a_docs
+  db_path: data/tenant_a/company.sqlite  # Olist e-commerce data + synthetic engineering tables (make seed-db)
+  collection: kb_tenant_a
   demo_users:
     - {user_id: orbit-viewer, role: viewer}
     - {user_id: orbit-operator, role: operator}
     - {user_id: orbit-approver, role: approver}
     - {user_id: orbit-admin, role: admin}
   allowed_tools: [versioned-knowledge.ask, company-data.run_select, github.create_issue]
+  sql_tables: [customers, orders, order_items, order_payments, order_reviews, products, sellers,
+               product_category_translation, synthetic_deployments, synthetic_api_errors]
 tenant_b:
   name: tenant_b
   display_name: Kestrel Pay
   adapters: [rbi_slice]              # RBI payments directions
-  db_path: data/tenant_b/company.db
-  collection: tenant_b_docs
+  db_path: data/tenant_b/company.sqlite  # synthetic merchants, KYC and transactions (make seed-db)
+  collection: kb_tenant_b
   demo_users:
     - {user_id: kestrel-viewer, role: viewer}
     - {user_id: kestrel-operator, role: operator}
     - {user_id: kestrel-approver, role: approver}
     - {user_id: kestrel-admin, role: admin}
   allowed_tools: [versioned-knowledge.ask, company-data.run_select, github.create_issue]
+  sql_tables: [synthetic_merchants, synthetic_kyc_status, synthetic_transactions]

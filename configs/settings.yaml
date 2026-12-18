@@ -20,6 +20,9 @@ crawler:
   min_delay_s: 3.0
   max_retries: 3
   timeout_s: 30
+sql:
+  max_rows: 200    # LIMIT enforced on model-written SQL
+  timeout_s: 5.0
 retrieval:
   reranker_model: null   # off: no CPU reranker beat dense+sparse fusion on 40 golden items (K7, 2026-12-18); e.g. cross-encoder/ms-marco-MiniLM-L-6-v2 to turn on
   reranker_max_length: 256
