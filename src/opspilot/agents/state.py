@@ -59,3 +59,5 @@ class RunState(TypedDict, total=False):
     cost_usd: float
     notes: list[str]        # run notes shown with the answer (step cap, cost cap, coerced choices)
     stop: str | None        # why the run must stop early ("cost_cap"), if it must
+    check_problems: list[str]  # why the last answer failed grounding/output checks (fed back to synthesize)
+    abstain_reason: str | None

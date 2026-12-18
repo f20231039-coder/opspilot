@@ -18,7 +18,15 @@ def looks_like_injection(text: str) -> bool:
 
 
 def input_guard(state: RunState) -> dict:
+    """Attach who is asking. A thread saved by another tenant or user is refused, never resumed.
+
+    Findings from earlier turns of the same thread are kept so a follow-up can build on them.
+    """
     ctx = state["tenant_ctx"]
+    owner = (state.get("tenant_id"), state.get("user_id"))
+    if owner != (None, None) and owner != (ctx.tenant_id, ctx.user_id):
+        raise PermissionError("this conversation belongs to another tenant or user")
     return {"tenant_id": ctx.tenant_id, "user_id": ctx.user_id, "role": ctx.role, "steps": 0, "retries": 0,
-            "findings": {}, "notes": [], "proposed_actions": [], "approvals": [], "stop": None,
+            "findings": dict(state.get("findings") or {}), "notes": [], "proposed_actions": [], "approvals": [],
+            "stop": None, "check_problems": [], "abstain_reason": None, "answer": "", "citations": [],
             "needs_review": looks_like_injection(state["question"])}

@@ -62,6 +62,7 @@ class SqlSettings(BaseModel):
 class AgentSettings(BaseModel):
     max_steps: int = 8  # supervisor decisions per run; then synthesize
     sql_retries: int = 2  # data agent: rewrites of rejected SQL (strong model)
+    synthesis_retries: int = 2  # re-synthesize after a failed grounding/output check, then abstain
 
 
 class Settings(BaseSettings):

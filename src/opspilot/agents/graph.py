@@ -5,6 +5,7 @@ each can be built and tested on its own. A run that exceeds its cost cap stops a
 what it has, with a note saying the answer is partial.
 """
 
+import inspect
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -32,15 +33,28 @@ class AgentDeps:
     synthesize: Node
     abstain: Node
     settings: Settings = field(default_factory=get_settings)
+    grounding: Node | None = None  # grounding + output check after synthesize; None = answer as written
+
+
+def _stopped(state: RunState) -> dict:
+    return {"stop": "cost_cap", "next_agent": "finish", "notes": list(state.get("notes", [])) + [PARTIAL]}
 
 
 def _capped(node: Node) -> Node:
-    """Run a node; if it exceeds the cost cap, record the stop instead of failing the run."""
+    """Run a node (sync or async); if it exceeds the cost cap, record the stop instead of failing the run."""
+    if inspect.iscoroutinefunction(node):
+        async def run_async(state: RunState) -> dict:
+            try:
+                return await node(state)
+            except CostCapExceeded:
+                return _stopped(state)
+        return run_async
+
     def run(state: RunState) -> dict:
         try:
             return node(state)
         except CostCapExceeded:
-            return {"stop": "cost_cap", "next_agent": "finish", "notes": list(state.get("notes", [])) + [PARTIAL]}
+            return _stopped(state)
     return run
 
 
@@ -53,6 +67,8 @@ def build_graph(deps: AgentDeps, checkpointer) -> CompiledStateGraph:
         g.add_node(name, _capped(getattr(deps, name)))
     g.add_node("synthesize", deps.synthesize)
     g.add_node("abstain", deps.abstain)
+    if deps.grounding:
+        g.add_node("grounding_check", deps.grounding)
 
     g.add_edge(START, "input_guard")
     g.add_edge("input_guard", "triage")
@@ -63,6 +79,11 @@ def build_graph(deps: AgentDeps, checkpointer) -> CompiledStateGraph:
                             ["knowledge", "data", "action", "synthesize"])
     for name in ("knowledge", "data", "action"):
         g.add_edge(name, "supervisor")
-    g.add_edge("synthesize", END)
+    if deps.grounding:
+        g.add_edge("synthesize", "grounding_check")
+        g.add_conditional_edges("grounding_check", lambda s: END if s.get("grounded") else
+                                "abstain" if s.get("abstain_reason") else "synthesize", ["synthesize", "abstain", END])
+    else:
+        g.add_edge("synthesize", END)
     g.add_edge("abstain", END)
     return g.compile(checkpointer=checkpointer)
