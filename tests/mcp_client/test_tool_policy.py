@@ -39,7 +39,7 @@ def test_knowledge_agent_never_sees_write_tools(registry):
 
 
 def test_action_agent_sees_only_write_tools_never_sql(registry):
-    assert names(registry.visible_tools(ctx(role="admin"), "action")) == ["github.create_issue"]
+    assert names(registry.visible_tools(ctx(role="admin"), "action")) == ["github.issue_write"]
 
 
 def test_tenant_b_cannot_see_github_tools(registry):

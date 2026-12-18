@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, Field
 from pydantic_settings import (
@@ -59,6 +60,15 @@ class SqlSettings(BaseModel):
     timeout_s: float = 5.0  # a query is aborted after this long
 
 
+class ConnectorSettings(BaseModel):
+    mode: Literal["mock", "real"] = "mock"  # mock: in-process stand-ins (tests, CI); real: live external servers
+
+
+class GithubSettings(BaseModel):
+    sandbox_repo: str | None = None  # "owner/repo": the only repository write tools may touch
+    mcp_url: str = "https://api.githubcopilot.com/mcp/x/issues"  # official remote server, issues toolset
+
+
 class ApprovalSettings(BaseModel):
     allow_self_approval: bool = False  # demo policy: whoever triggered a run cannot approve its writes
 
@@ -87,6 +97,8 @@ class Settings(BaseSettings):
     sql: SqlSettings = SqlSettings()
     agents: AgentSettings = AgentSettings()
     approvals: ApprovalSettings = ApprovalSettings()
+    connectors: ConnectorSettings = ConnectorSettings()
+    github: GithubSettings = GithubSettings()
 
     @property
     def qdrant_dir(self) -> Path:
@@ -114,6 +126,7 @@ PROVIDER_ENV = (
     "GOOGLE_API_KEY", "GEMINI_API_KEY",
     "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_REGION", "AWS_DEFAULT_REGION",
     "AWS_BEARER_TOKEN_BEDROCK",
+    "GITHUB_SANDBOX_TOKEN",
     "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_HOST", "LANGFUSE_BASE_URL",
 )
 

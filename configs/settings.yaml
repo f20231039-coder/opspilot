@@ -24,6 +24,11 @@ agents:
   max_steps: 8     # supervisor decisions per run, then synthesize
   sql_retries: 2   # data agent rewrites of rejected SQL
   synthesis_retries: 2   # after a failed grounding/output check, then abstain
+connectors:
+  mode: mock       # mock (tests, CI) | real (live GitHub MCP server; needs GITHUB_SANDBOX_TOKEN)
+github:
+  sandbox_repo: null   # "owner/opspilot-sandbox"; write tools may touch only this repository
+  mcp_url: https://api.githubcopilot.com/mcp/x/issues
 approvals:
   allow_self_approval: false   # whoever triggered a run cannot approve its writes
 sql:

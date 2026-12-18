@@ -13,7 +13,7 @@ def test_args_hash_is_canonical_json_sha256():
 
 def approved_state(proposal_args, approved_args):
     c = ctx("orbit-operator")
-    proposal = {"id": "p1", "tool": "github.create_issue", "args": proposal_args, "reason": "r", "evidence_refs": []}
+    proposal = {"id": "p1", "tool": "github.issue_write", "args": proposal_args, "reason": "r", "evidence_refs": []}
     decision = {"proposal_id": "p1", **APPROVE, "edited_args": None, "args_hash": args_hash(approved_args)}
     return {"tenant_ctx": c, "tenant_id": c.tenant_id, "user_id": c.user_id, "run_id": "r1", "findings": {},
             "notes": [], "proposed_actions": [proposal], "approvals": [decision], "pending_action": "p1"}

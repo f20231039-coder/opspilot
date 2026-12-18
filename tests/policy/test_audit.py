@@ -6,7 +6,7 @@ REQUIRED = {"ts", "tenant", "user", "run_id", "tool", "args_hash", "decision", "
 
 
 def event(proposal="p1", outcome="executed"):
-    return AuditEvent(tenant="tenant_a", user="orbit-operator", run_id="r1", tool="github.create_issue",
+    return AuditEvent(tenant="tenant_a", user="orbit-operator", run_id="r1", tool="github.issue_write",
                       args_hash="h", decision="approve", outcome=outcome, proposal_id=proposal, approver="orbit-approver")
 
 

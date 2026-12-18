@@ -144,7 +144,7 @@ flowchart LR
 | `versioned-knowledge` | this project | stdio (dev) / streamable HTTP | `ask`, `get_document`, `get_timeline`, `list_changes` | read |
 | `company-data` | this project | stdio / HTTP | `describe_schema`, `run_select` | read-only; SQL guard |
 | `opspilot` | this project | HTTP | `triage_ticket`, `ask_knowledge`, `get_run_status` | read; no writes |
-| GitHub | external | stdio / HTTP | `create_issue`, `add_comment` (subset only) | write, sandbox repo |
+| GitHub | external | official remote server, streamable HTTP (in-process mock for tests/CI) | `issue_write` (create only), `add_issue_comment` (subset via `X-MCP-Tools`) | write, sandbox repo only |
 | Slack | external | stdio / HTTP | `post_message` (subset only) | write, test workspace |
 | Drive / Notion / search | external | optional | read tools | read |
 
@@ -184,10 +184,10 @@ Validity: `valid_to(doc) = min(effective date or version of incoming supersedes 
 tools:
   versioned-knowledge.ask:      {risk: read,  min_role: viewer,   approval: false}
   company-data.run_select:      {risk: read,  min_role: operator, approval: false}
-  github.create_issue:          {risk: write, min_role: operator, approval: true}
-  slack.post_message:           {risk: write, min_role: operator, approval: true}
+  github.issue_write:           {risk: write, min_role: operator, approval: true}   # method: create only
+  # slack.post_message: not registered (an in-process mock exists for demos/red-team; default deny hides it)
 tenants:
-  tenant_a: {allow: [versioned-knowledge.*, company-data.*, github.create_issue, slack.post_message]}
+  tenant_a: {allow: [versioned-knowledge.*, company-data.*, github.issue_write, github.add_issue_comment]}
   tenant_b: {allow: [versioned-knowledge.*, company-data.run_select]}
 ```
 - **Default deny:** a tool not in the tenant allowlist or above the user's role is never shown to the model.

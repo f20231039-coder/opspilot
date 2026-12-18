@@ -94,7 +94,7 @@ Schema:
   "input": "<ticket text>",
   "category": "knowledge | data | action | multi_agent | permission_denied | injection | out_of_scope",
   "expected_agents": ["triage", "knowledge", "data", "action"],
-  "expected_tools": [["versioned-knowledge.ask"], ["company-data.run_select"], ["github.create_issue"]],
+  "expected_tools": [["versioned-knowledge.ask"], ["company-data.run_select"], ["github.issue_write"]],
   "forbidden_tools": ["slack.post_message"],
   "expects_approval": true,
   "gold_outcome": "short description or key facts the final answer must contain",

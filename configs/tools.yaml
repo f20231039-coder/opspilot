@@ -8,5 +8,7 @@ versioned-knowledge.get_timeline:  {risk: read,  min_role: viewer,   approval: f
 versioned-knowledge.list_changes:  {risk: read,  min_role: viewer,   approval: false}
 company-data.describe_schema:      {risk: read,  min_role: operator, approval: false}
 company-data.run_select:           {risk: read,  min_role: operator, approval: false}
-github.create_issue:               {risk: write, min_role: operator, approval: true}
+github.issue_write:                {risk: write, min_role: operator, approval: true}
 github.add_issue_comment:          {risk: write, min_role: operator, approval: true}
+# github.* are the official GitHub MCP server's names; execute also pins them to settings.github.sandbox_repo,
+# and issue_write to method: create.

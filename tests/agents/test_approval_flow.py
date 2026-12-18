@@ -35,7 +35,7 @@ def run_flow(tmp_path, requester, decision, world=None):
 
 def test_the_approver_sees_the_proposal_and_its_hash_and_approval_executes_once(tmp_path):
     world, payload, out = run_flow(tmp_path, "orbit-operator", APPROVE)
-    assert payload["proposal"]["tool"] == "github.create_issue" and payload["proposal"]["args"] == ARGS
+    assert payload["proposal"]["tool"] == "github.issue_write" and payload["proposal"]["args"] == ARGS
     assert payload["args_hash"] == args_hash(ARGS) and payload["requested_by"] == "orbit-operator"
     assert world.calls == [ARGS]
     [event] = world.audit.read()
@@ -70,7 +70,7 @@ def test_resume_works_after_rebuilding_the_graph_from_the_same_file(tmp_path):
         async with open_checkpointer(tmp_path / "checkpoints.sqlite") as saver:
             return await resume(world.graph(saver), c, APPROVE)  # a new graph object on a new connection
 
-    assert asyncio.run(first())["proposal"]["tool"] == "github.create_issue"
+    assert asyncio.run(first())["proposal"]["tool"] == "github.issue_write"
     asyncio.run(later())
     assert world.calls == [ARGS] and [e.outcome for e in world.audit.read()] == ["executed"]
 

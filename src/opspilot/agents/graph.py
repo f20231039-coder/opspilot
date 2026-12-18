@@ -39,7 +39,7 @@ class ActionGate:
 
     @classmethod
     def build(cls, registry, audit: AuditLog, settings: Settings) -> "ActionGate":
-        return cls(policy_check=make_policy_check(registry, audit), approval=approval,
+        return cls(policy_check=make_policy_check(registry, audit, settings), approval=approval,
                    rejected=make_reject_recorder(audit), execute=make_execute_tool(registry, audit, settings))
 
 

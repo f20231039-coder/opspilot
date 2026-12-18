@@ -5,7 +5,7 @@ recorded as an `action` finding with its error and the run goes to synthesis.
 
 Checks, in order: already handled (idempotency key = proposal id in the audit log: a repeat does
 nothing and writes nothing), policy for the requester, the approver (role >= approver, same tenant,
-not the requester unless allowed), and the hash of the final arguments against the approved hash.
+not the requester unless allowed), the GitHub sandbox (edited args included), and the hash of the final arguments against the approved hash.
 """
 
 from opspilot.agents.nodes.policy_check import pending
@@ -13,6 +13,7 @@ from opspilot.agents.nodes.tools import ToolException, call_tool, find_tool, fin
 from opspilot.agents.state import RunState
 from opspilot.policy.approvals import args_hash
 from opspilot.policy.audit import AuditEvent
+from opspilot.policy.sandbox import sandbox_problem
 from opspilot.policy.tool_policy import approver_problem, check_action
 
 
@@ -43,6 +44,9 @@ def make_execute_tool(registry, audit, settings):
                                    allow_self=settings.approvals.allow_self_approval)
         if not policy.allowed or problem:
             return not_executed("denied", policy.reason if not policy.allowed else problem)
+        outside = sandbox_problem(proposal["tool"], final_args, settings)
+        if outside:
+            return not_executed("denied", outside)
         if final_hash != record["args_hash"]:
             return not_executed("aborted", "the arguments changed after approval")
         try:
