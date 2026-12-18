@@ -83,7 +83,8 @@ def test_tools_never_take_a_tenant_id_from_their_arguments():
 def test_guards_cover_the_core_packages():
     rel = {str(p.relative_to(SRC)).replace("\\", "/") for p in core_modules()}
     assert {"common/contracts.py", "ingest/pipeline.py", "knowledge/version_graph/graph.py",
-            "ingest/chunk/section_chunker.py", "tenancy/context.py"} <= rel
+            "ingest/chunk/section_chunker.py", "tenancy/context.py", "mcp_servers/knowledge_server.py",
+            "agents/subgraphs/knowledge.py"} <= rel
     assert not any(r.startswith("ingest/adapters/") for r in rel)
 
 

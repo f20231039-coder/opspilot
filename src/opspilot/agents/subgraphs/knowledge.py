@@ -17,6 +17,7 @@ from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel, Field
 
 from opspilot.common.config import Settings, get_settings
+from opspilot.common.contracts import Chunk
 from opspilot.knowledge.answer import KnowledgeAnswer, compose_answer, evidence_block
 from opspilot.knowledge.asof import AsOfError, resolve_as_of
 from opspilot.knowledge.resolve import ResolvedEvidence, resolve_versions, wants_history
@@ -73,6 +74,7 @@ class KnowledgeDeps:
     small: Any
     strong: Any
     settings: Settings = field(default_factory=get_settings)
+    chunks_for: Callable[[str], list[Chunk]] | None = None  # a tenant's chunks (document sections); optional
 
 
 def load_prompt(name: str) -> str:

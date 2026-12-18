@@ -32,6 +32,9 @@ class ChangeIndex:
         symbol = symbol.strip().strip("`").removesuffix("()")
         return [c for c in self._changes if _matches(symbol, c.old_symbol) or _matches(symbol, c.new_symbol)]
 
+    def all(self) -> list[ApiChange]:
+        return list(self._changes)
+
     def since(self, version: str) -> list[ApiChange]:
         floor = _version_key(version)
         return [c for c in self._changes if _version_key(c.version) >= floor]
