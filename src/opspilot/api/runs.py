@@ -12,6 +12,7 @@ from typing import Any, Literal
 
 from langgraph.types import Command
 
+from opspilot.agents.threads import check_thread_owner
 from opspilot.agents.tracing import langfuse_callbacks, run_config
 from opspilot.tenancy.context import TenantContext
 
@@ -88,6 +89,8 @@ class RunManager:
     async def _drive(self, rec: RunRecord, graph_input) -> None:
         try:
             rt = await self.runtime_for(rec.tenant)
+            if isinstance(graph_input, dict):  # new input (not an approval decision): owner only
+                await check_thread_owner(rt.graph, rec.config, graph_input["tenant_ctx"])
             async for chunk in rt.graph.astream(graph_input, rec.config, stream_mode="updates"):
                 for node, update in chunk.items():
                     if node != "__interrupt__":

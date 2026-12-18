@@ -33,12 +33,14 @@ class AuditLog:
         with self.path.open("a", encoding="utf-8") as f:
             f.write(event.model_dump_json() + "\n")
 
-    def read(self) -> list[AuditEvent]:
+    def read(self, *, tenant: str | None = None) -> list[AuditEvent]:
+        """All events, or one tenant's only (what any tenant-facing reader must use)."""
         if not self.path.exists():
             return []
         lines = self.path.read_text(encoding="utf-8").splitlines()
-        return [AuditEvent.model_validate(json.loads(line)) for line in lines if line.strip()]
+        events = [AuditEvent.model_validate(json.loads(line)) for line in lines if line.strip()]
+        return [e for e in events if tenant is None or e.tenant == tenant]
 
-    def handled(self, proposal_id: str) -> bool:
+    def handled(self, proposal_id: str, *, tenant: str | None = None) -> bool:
         """True once any outcome was recorded for this proposal (the idempotency key)."""
-        return any(e.proposal_id == proposal_id for e in self.read())
+        return any(e.proposal_id == proposal_id for e in self.read(tenant=tenant))

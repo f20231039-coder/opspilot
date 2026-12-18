@@ -22,7 +22,7 @@ def make_execute_tool(registry, audit, settings):
         proposal = pending(state)
         record = next(a for a in reversed(state["approvals"]) if a["proposal_id"] == proposal["id"])
         notes = list(state.get("notes", []))
-        if audit.handled(proposal["id"]):
+        if audit.handled(proposal["id"], tenant=state["tenant_id"]):
             return {"pending_action": None}
         ctx = state["tenant_ctx"]
         final_args = record["edited_args"] if record["decision"] == "edit" and record["edited_args"] is not None else proposal["args"]
