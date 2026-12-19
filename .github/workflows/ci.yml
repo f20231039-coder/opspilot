@@ -27,5 +27,25 @@ jobs:
         with:
           path: ~/.cache/huggingface
           key: hf-${{ hashFiles('uv.lock') }}
-      - name: Tests (offline: fake LLMs, mock MCP servers, no API keys)
+      - name: "Tests (offline: fake LLMs, mock MCP servers, no API keys)"
         run: uv run pytest -q
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: web/.nvmrc
+      - name: Install (pnpm via corepack)
+        run: corepack enable && pnpm install --frozen-lockfile
+      - name: Typecheck and lint
+        run: pnpm exec tsc --noEmit && pnpm lint
+      - name: Build
+        run: pnpm build
+      - name: Smoke (API mocked in the browser)
+        run: pnpm exec playwright install --with-deps chromium && CI=1 pnpm exec playwright test
