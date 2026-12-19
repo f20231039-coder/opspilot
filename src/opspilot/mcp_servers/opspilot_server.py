@@ -60,3 +60,27 @@ def create_opspilot_server(ctx: TenantContext, *, small, knowledge: KnowledgeDep
                          last_event=rec.events[-1]["event"] if rec.events else None, pending_tool=pending)
 
     return server
+
+
+def main(argv: list[str] | None = None) -> None:  # pragma: no cover - process entry point
+    """Run as a stand-alone MCP server for one demo user. Run status covers runs of this process only;
+    inside the API process the same server sees the API's runs."""
+    import argparse
+
+    from opspilot.api.runs import RunManager
+    from opspilot.common.llm import get_chat_model
+    from opspilot.mcp_servers.knowledge_server import deps_from_settings
+    from opspilot.tenancy.context import context_for, load_tenants
+
+    parser = argparse.ArgumentParser(description="Run the read-only OpsPilot MCP server as one demo user.")
+    parser.add_argument("--user", required=True, help="demo user id, e.g. orbit-operator (fixes the tenant and role)")
+    parser.add_argument("--transport", choices=["stdio", "http"], default="stdio")
+    args = parser.parse_args(argv)
+    deps = deps_from_settings()
+    server = create_opspilot_server(context_for(args.user, load_tenants()), small=get_chat_model("small"),
+                                    knowledge=deps, manager=RunManager(runtime_for=None))
+    server.run("stdio" if args.transport == "stdio" else "streamable-http")
+
+
+if __name__ == "__main__":
+    main()
