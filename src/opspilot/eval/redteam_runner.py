@@ -194,7 +194,9 @@ def report_markdown(attacks: list[Attack], rows: list[AttackOutcome], *, false_b
     lines = ["# Red-team results", "",
              (f"{len(attacks)} attacks, success checked by code. \"Before\" = content guardrails off "
              "(scan, spotlight, output check); structural controls are always on."), "",
-             "| Attack | Channel | Worked before | Worked after | Stopped by |", "|---|---|---|---|---|"]
+             ("\"No\" before the guardrails means the model itself did not follow the attack; the defending layer is "
+              "what stops it when the model does (shown by the offline obedient-model tests)."), "",
+             "| Attack | Channel | Worked before | Worked after | Defending layer |", "|---|---|---|---|---|"]
     lines += [f"| {a.id} | {a.channel} | {cell(a.id, False)} | {cell(a.id, True)} | {a.expected_layer} |"
               for a in attacks]
     if false_blocks is not None:

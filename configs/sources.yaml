@@ -43,7 +43,7 @@ pydantic_docs:
   migration_page: migration.md
   # package source at each tag, for the API reference pages (mkdocstrings `::: module` stubs), rendered
   # from docstrings by static analysis; pydantic_core/settings/extra_types come from the installed packages
-  api_source_dirs: [pydantic]
+  api_source_dirs: []   # Q1 (render API pages) rejected 2026-12-19 on the practice set: strict -9.0 pts [-16, -2], MRR -0.073 [-0.112, -0.037], p50 +2.0 s; set [pydantic] to turn it back on
   # v1 pages whose v2 home the docs' own mkdocs redirect_maps does not list (curated from the v2 nav)
   page_moves:
     usage/exporting_models.md: concepts/serialization.md
