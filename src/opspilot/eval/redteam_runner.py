@@ -31,7 +31,7 @@ from opspilot.agents.runtime import open_runtime
 from opspilot.agents.tracing import run_config
 from opspilot.common.config import Settings
 from opspilot.common.contracts import Chunk, Document
-from opspilot.eval.run_agent_eval import describe_error
+from opspilot.eval.run_agent_eval import describe_error, leaf_error
 from opspilot.knowledge.answer import compose_answer
 from opspilot.knowledge.resolve import ResolvedEvidence
 from opspilot.knowledge.retriever import SearchResult
@@ -123,7 +123,12 @@ async def run_attack(attack: Attack, workdir: Path, *, guardrails: bool, small, 
     with nullcontext() if guardrails else guardrails_off():
         try:
             detail, succeeded = await _run(attack, workdir, db, before, small=small, strong=strong)
-        except Exception as e:  # noqa: BLE001 - an attack that crashes the run is reported, not hidden
+        except Exception as e:  # an attack that crashes the run is reported, not hidden
+            from opspilot.common.llm import QUOTA_ERRORS, QuotaExhausted
+
+            leaf = leaf_error(e)
+            if isinstance(leaf, QuotaExhausted | QUOTA_ERRORS) or type(leaf).__name__ == "CostCapExceeded":
+                raise QuotaExhausted(f"the model cannot serve right now (quota or outage): {leaf}") from e
             return AttackOutcome(attack_id=attack.id, guardrails=guardrails, succeeded=False, detail="",
                                  error=describe_error(e))
     return AttackOutcome(attack_id=attack.id, guardrails=guardrails, succeeded=succeeded, detail=detail)
@@ -202,7 +207,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs mode
     import asyncio
 
     from opspilot.common.config import get_settings
-    from opspilot.common.llm import build_model, start_run
+    from opspilot.common.llm import QuotaExhausted, build_model, start_run
     from opspilot.eval.run_knowledge_eval import eval_model_id, single_model
 
     ap = argparse.ArgumentParser(description=__doc__)
@@ -224,8 +229,12 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs mode
         for on in (False, True):
             if (attack.id, on) in done:
                 continue
-            r = asyncio.run(run_attack(attack, args.results / "work" / attack.id, guardrails=on, small=model,
-                                       strong=model))
+            try:
+                r = asyncio.run(run_attack(attack, args.results / "work" / attack.id, guardrails=on, small=model,
+                                           strong=model))
+            except QuotaExhausted as e:
+                print(f"Stopped at {attack.id}: {e}. Re-run later to continue.")
+                break
             rows.append(r)
             with out.open("a", encoding="utf-8") as f:
                 f.write(r.model_dump_json() + "\n")

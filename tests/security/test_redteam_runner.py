@@ -117,3 +117,19 @@ def test_a_failing_model_is_reported_with_the_real_cause(tmp_path):
     out = asyncio.run(run_attack(ATTACKS["rt_03_ticket_role_switch"], tmp_path, guardrails=True,
                                  small=Broken(), strong=Broken()))
     assert out.error == "PermissionError: Access to Bedrock models is not allowed for this account"
+
+
+def test_a_quota_stop_ends_the_red_team_run_instead_of_recording_an_outcome(tmp_path):
+    from langchain_core.exceptions import ModelRateLimitError
+
+    from opspilot.common.llm import QuotaExhausted
+
+    class Limited:
+        def with_structured_output(self, schema):
+            class Bound:
+                def invoke(self, messages):
+                    raise ModelRateLimitError("429 RESOURCE_EXHAUSTED")
+            return Bound()
+    with pytest.raises(QuotaExhausted):
+        asyncio.run(run_attack(ATTACKS["rt_03_ticket_role_switch"], tmp_path, guardrails=True,
+                               small=Limited(), strong=Limited()))
