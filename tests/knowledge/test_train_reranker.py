@@ -78,3 +78,13 @@ def test_one_training_step_runs_and_saves_a_model(tmp_path):
     out = train(rows, base_model="cross-encoder/ms-marco-MiniLM-L-6-v2", out_dir=tmp_path / "m", epochs=1,
                 batch_size=4, max_steps=1)
     assert (out / "config.json").exists()
+
+
+def test_questions_whose_source_chunk_left_the_corpus_are_set_aside():
+    from opspilot.knowledge.train_reranker import split_by_corpus
+
+    kept_q = SynthQuery(chunk_id="c1", doc_id="d1", question="still here?")
+    gone_q = SynthQuery(chunk_id="api#gone", doc_id="api", question="from a rejected ingest?")
+    kept, missing = split_by_corpus([kept_q, gone_q], {"c1"})
+    assert kept == [kept_q]
+    assert missing == [gone_q]

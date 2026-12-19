@@ -19,6 +19,7 @@ from opspilot.knowledge.train_reranker import (
     drop_leaks,
     mine_negatives,
     parse_questions,
+    split_by_corpus,
     train,
     training_rows,
 )
@@ -101,6 +102,8 @@ def build(settings) -> None:  # pragma: no cover - needs the index
     kept = drop_leaks(queries, protected, embed=embed)
     print(f"{len(queries)} questions, {len(queries) - len(kept)} dropped as near-duplicates of eval questions")
     chunks = {c.chunk_id: (t, c) for t in SAMPLE for c in TenantStore(settings.data_dir, t).load_chunks()}
+    kept, missing = split_by_corpus(kept, set(chunks))
+    print(f"{len(missing)} questions set aside: their source chunk is no longer in the corpus")
     retriever = HybridRetriever(open_client(settings), embedder, None, candidates=30)
     examples = []
     for n, q in enumerate(kept, 1):

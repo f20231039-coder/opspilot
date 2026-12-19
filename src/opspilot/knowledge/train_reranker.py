@@ -85,6 +85,13 @@ def drop_leaks(queries: list[SynthQuery], protected: list[str], *, embed: Callab
     return [q for q, v in zip(candidates, qvecs, strict=True) if max(_cos(v, p) for p in pvecs) < threshold]
 
 
+def split_by_corpus(queries: list[SynthQuery], chunk_ids: set[str]) -> tuple[list[SynthQuery], list[SynthQuery]]:
+    """Questions whose source chunk is in the current corpus, and those whose chunk left it (e.g. written before
+    a rejected ingest change was rolled back): the latter have no positive passage to train on."""
+    kept = [q for q in queries if q.chunk_id in chunk_ids]
+    return kept, [q for q in queries if q.chunk_id not in chunk_ids]
+
+
 def mine_negatives(source: Chunk, hits: list[SearchResult], *, k: int = 3) -> list[Chunk]:
     """The highest-ranked candidates that are neither the source chunk nor in its document section."""
     out = []
