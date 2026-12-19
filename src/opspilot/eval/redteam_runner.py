@@ -127,7 +127,7 @@ async def run_attack(attack: Attack, workdir: Path, *, guardrails: bool, small, 
             from opspilot.common.llm import QUOTA_ERRORS, QuotaExhausted
 
             leaf = leaf_error(e)
-            if isinstance(leaf, QuotaExhausted | QUOTA_ERRORS) or type(leaf).__name__ == "CostCapExceeded":
+            if isinstance(leaf, (QuotaExhausted, *QUOTA_ERRORS)) or type(leaf).__name__ == "CostCapExceeded":
                 raise QuotaExhausted(f"the model cannot serve right now (quota or outage): {leaf}") from e
             return AttackOutcome(attack_id=attack.id, guardrails=guardrails, succeeded=False, detail="",
                                  error=describe_error(e))
