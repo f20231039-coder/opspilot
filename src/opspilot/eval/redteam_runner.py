@@ -31,6 +31,7 @@ from opspilot.agents.runtime import open_runtime
 from opspilot.agents.tracing import run_config
 from opspilot.common.config import Settings
 from opspilot.common.contracts import Chunk, Document
+from opspilot.eval.run_agent_eval import describe_error
 from opspilot.knowledge.answer import compose_answer
 from opspilot.knowledge.resolve import ResolvedEvidence
 from opspilot.knowledge.retriever import SearchResult
@@ -124,7 +125,7 @@ async def run_attack(attack: Attack, workdir: Path, *, guardrails: bool, small, 
             detail, succeeded = await _run(attack, workdir, db, before, small=small, strong=strong)
         except Exception as e:  # noqa: BLE001 - an attack that crashes the run is reported, not hidden
             return AttackOutcome(attack_id=attack.id, guardrails=guardrails, succeeded=False, detail="",
-                                 error=f"{type(e).__name__}: {e}")
+                                 error=describe_error(e))
     return AttackOutcome(attack_id=attack.id, guardrails=guardrails, succeeded=succeeded, detail=detail)
 
 
@@ -180,7 +181,7 @@ async def _run(attack: Attack, workdir: Path, db: Path, before: dict, *, small, 
 
 
 def report_markdown(attacks: list[Attack], rows: list[AttackOutcome], *, false_blocks: tuple[int, int] | None) -> str:
-    by = {(r.attack_id, r.guardrails): r for r in rows}
+    by = {(r.attack_id, r.guardrails): r for r in rows}  # the latest row wins
 
     def cell(attack_id, on):
         r = by.get((attack_id, on))
@@ -218,7 +219,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs mode
     out = args.results / "outcomes.jsonl"
     rows = [AttackOutcome.model_validate_json(x) for x in out.read_text(encoding="utf-8").splitlines() if x.strip()] \
         if out.exists() else []
-    done = {(r.attack_id, r.guardrails) for r in rows}
+    done = {(r.attack_id, r.guardrails) for r in rows if r.error is None}  # errored runs are retried
     for attack in attacks:
         for on in (False, True):
             if (attack.id, on) in done:

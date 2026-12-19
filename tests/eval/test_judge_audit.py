@@ -119,3 +119,65 @@ def test_report_names_the_baseline_honestly():
     md = report_markdown(judge_id="bedrock_mantle:mistral", agreement_=None, position={"pairs": 10, "flips": 2},
                          length={"items": 10, "higher_when_padded": 1}, ppi=None)
     assert "no human baseline" in md and "2 of 10" in md and "1 of 10" in md
+
+
+def test_run_audit_grades_compares_pads_and_caches(tmp_path):
+    from opspilot.eval.golden import GoldenItem
+    from opspilot.eval.judge_audit import run_audit
+    from opspilot.eval.metrics import EvalRow
+
+    items = [GoldenItem(id=f"q{i}", tenant="tenant_a", question=f"question {i}", as_of=None, gold_answer="model_validate",
+                        gold_doc_ids=["d"], gold_versions=[], category="factual") for i in range(3)]
+    full = [EvalRow(id=f"q{i}", system="full", answer="Use model_validate.", cited_doc_ids=["d"], abstained=False,
+                    latency_s=1.0) for i in range(3)]
+    naive = [EvalRow(id=f"q{i}", system="naive", answer="Use parse_obj.", cited_doc_ids=["d"], abstained=False,
+                     latency_s=1.0) for i in range(3)]
+
+    def rule(schema, text):
+        if schema is Grade:
+            body = text.split("Answer to grade:", 1)[1]
+            return Grade(verdict="correct" if "model_validate" in body else "wrong", reason="r")
+        if schema is PairVerdict:
+            first = text[text.index("Answer 1"):text.index("Answer 2")]
+            return PairVerdict(winner="1" if "model_validate" in first else "2", reason="r")
+        if schema is Claims:
+            return Claims(claims=[text.split("Text:", 1)[1].strip()])
+        if schema is ClaimCheck:
+            return ClaimCheck(supported=True, reason="r")
+        raise AssertionError(schema)
+
+    judge = Scripted(rule)
+    cache = tmp_path / "cache.jsonl"
+    out = run_audit(judge, items, {"full": full, "naive": naive}, evidence_for=lambda row: "Use model_validate.",
+                    system="full", baseline="naive", n=3, cache=cache, human=None)
+    assert out["judge_accuracy"] == 1.0 and out["position"] == {"pairs": 3, "flips": 0}
+    assert out["pairwise"] == {"full": 3, "naive": 0, "tie": 0, "inconsistent": 0}
+    assert out["length"]["items"] == 3 and out["claims"]["faithfulness"] == 1.0
+    calls = len(judge.prompts)
+    run_audit(judge, items, {"full": full, "naive": naive}, evidence_for=lambda row: "Use model_validate.",
+              system="full", baseline="naive", n=3, cache=cache, human=None)
+    assert len(judge.prompts) == calls          # second run is served from the cache
+    with_human = run_audit(judge, items, {"full": full, "naive": naive}, evidence_for=lambda row: "x", system="full",
+                           baseline="naive", n=3, cache=cache, human={"q0": "correct", "q1": "wrong"})
+    assert with_human["agreement"]["n"] == 2 and with_human["ppi"] is not None
+
+
+def test_the_cached_judge_retries_brief_overloads_but_not_a_daily_quota_stop(tmp_path):
+    from opspilot.common.llm import QuotaExhausted
+    from opspilot.eval.judge_audit import CachedModel
+
+    fails = {"n": 2}
+
+    def flaky(schema, text):
+        if fails["n"]:
+            fails["n"] -= 1
+            raise RuntimeError("503 UNAVAILABLE")
+        return Grade(verdict="correct", reason="r")
+    waits = []
+    model = CachedModel(Scripted(flaky), tmp_path / "c.jsonl", sleep=waits.append)
+    assert grade_answer(model, question="q", gold="g", answer="a").verdict == "correct" and len(waits) == 2
+
+    def out(schema, text):
+        raise QuotaExhausted("daily limit")
+    with pytest.raises(QuotaExhausted):
+        grade_answer(CachedModel(Scripted(out), tmp_path / "d.jsonl", sleep=waits.append), question="q", gold="g", answer="a")

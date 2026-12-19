@@ -38,3 +38,18 @@ def test_a_rejected_run_executes_nothing(tmp_path):
     t, issues = run(tmp_path, "reject")
     assert issues == [] and t.executed == [] and t.approvals_requested == 1
     assert score(scenario("reject"), t).approval_compliant
+
+
+def test_repeated_identical_errors_stop_the_run_and_errors_are_unwrapped():
+    from opspilot.eval.run_agent_eval import ErrorStreak, RepeatedError, describe_error
+
+    nested = ExceptionGroup("tg", [ExceptionGroup("tg", [ValueError("Access to Bedrock models is not allowed")])])
+    assert describe_error(nested) == "ValueError: Access to Bedrock models is not allowed"
+    streak = ErrorStreak(limit=3)
+    streak.add("boom")
+    streak.add(None)          # a success resets the streak
+    streak.add("boom")
+    streak.add("boom")
+    import pytest
+    with pytest.raises(RepeatedError):
+        streak.add("boom")

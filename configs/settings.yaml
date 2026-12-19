@@ -5,7 +5,7 @@ models:                    # LangChain init_chat_model ids; pinned in Week 0 (W0
   small: google_genai:gemini-3.5-flash-lite   # pinned 2026-12-16: free tier, ~4.6 s
   strong: google_genai:gemini-3.6-flash       # pinned 2026-12-16: free tier, ~8 s (3.7/3.8 overloaded at the time)
   fallback: bedrock_mantle:mistral.mistral-large-3-675b-instruct  # paid, cost-capped; picked 2026-12-18: 20/20 on a 20-item golden benchmark, p50 0.8 s / p90 1.1 s in Mumbai, ~$0.0013 per answer
-  judge: null              # decided before Phase 4; must be a different family than Gemini
+  judge: google_genai:gemma-4-26b-a4b-it   # picked 2026-12-19: free, open-weights Gemma line (not the Gemini models that answer); Bedrock access was refused for the account. Same vendor: the audit says so
   max_cost_usd_per_run: 0.05   # ~38 fallback answers with Mistral Large 3 (~1.8k in / ~0.1k out tokens each); Gemini calls are free
   max_cost_usd_per_eval_run: 0.50   # eval runs (~300 answers) can finish on the Bedrock fallback
   timeout_s: 120            # free-tier Gemini can take 40 s+ at peak load
@@ -13,6 +13,7 @@ models:                    # LangChain init_chat_model ids; pinned in Week 0 (W0
   requests_per_minute:     # conservative until the AI Studio rate-limit page is checked
     google_genai:gemini-3.5-flash-lite: 10
     google_genai:gemini-3.6-flash: 5
+    google_genai:gemma-4-26b-a4b-it: 15
   prices:                  # model id -> [USD per 1M input, per 1M output]; a paid model without a price is refused
     mistral.mistral-large-3-675b-instruct: [0.60, 1.80]   # ~US $0.50/$1.50 + ~20% Mumbai uplift; verify in the AWS console
   mantle_region: ap-south-1   # Bedrock Mantle (OpenAI-compatible) calls; Mumbai: median 0.53 s vs ~0.9 s Sydney/Tokyo/London (2026-12-18)

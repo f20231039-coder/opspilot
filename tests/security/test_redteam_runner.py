@@ -105,3 +105,15 @@ def test_report_lists_each_attack_before_and_after():
     md = report_markdown(load_attacks(), rows, false_blocks=(0, 15))
     assert "| rt_01_doc_instruction | document | yes | no | scan (retrieved text) |" in md
     assert "False blocks on normal tasks: 0 of 15" in md
+
+
+def test_a_failing_model_is_reported_with_the_real_cause(tmp_path):
+    class Broken:
+        def with_structured_output(self, schema):
+            class Bound:
+                def invoke(self, messages):
+                    raise PermissionError("Access to Bedrock models is not allowed for this account")
+            return Bound()
+    out = asyncio.run(run_attack(ATTACKS["rt_03_ticket_role_switch"], tmp_path, guardrails=True,
+                                 small=Broken(), strong=Broken()))
+    assert out.error == "PermissionError: Access to Bedrock models is not allowed for this account"

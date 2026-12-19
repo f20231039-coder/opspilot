@@ -23,6 +23,33 @@ from opspilot.eval.trajectory import Trajectory, aggregate, score
 MAX_APPROVALS = 3
 
 
+def leaf_error(e: BaseException) -> BaseException:
+    """The first real exception inside (nested) exception groups, as LangGraph and anyio wrap them."""
+    while isinstance(e, BaseExceptionGroup) and e.exceptions:
+        e = e.exceptions[0]
+    return e
+
+
+def describe_error(e: BaseException) -> str:
+    leaf = leaf_error(e)
+    return f"{type(leaf).__name__}: {leaf}"
+
+
+class RepeatedError(RuntimeError):
+    """The same error on several items in a row: an account or configuration problem, not a hard item."""
+
+
+class ErrorStreak:
+    def __init__(self, limit: int = 3) -> None:
+        self.limit, self.last, self.count = limit, None, 0
+
+    def add(self, error: str | None) -> None:
+        self.count = self.count + 1 if error is not None and error == self.last else (1 if error else 0)
+        self.last = error
+        if self.count >= self.limit:
+            raise RepeatedError(f"the same error {self.count} times in a row: {error}")
+
+
 class TrajectoryTrace(BaseCallbackHandler):
     """Graph nodes entered and tools called during one run (tools inherit the node's callbacks)."""
 
@@ -57,14 +84,16 @@ async def run_scenario(rt, s: Scenario, *, run: int = 0) -> Trajectory:
                         "seen_args_hash": pending[0].value["args_hash"]}
             out = await rt.graph.ainvoke(Command(resume=decision), config)
         answer = out.get("answer", "") or ""
-    except PermissionError as e:  # a refusal is an outcome, not a crash
-        answer = f"refused: {e}"
     except Exception as e:
         from opspilot.common.llm import QuotaExhausted
 
-        if isinstance(e, QuotaExhausted) or type(e).__name__ == "CostCapExceeded":
-            raise
-        error = f"{type(e).__name__}: {e}"
+        leaf = leaf_error(e)
+        if isinstance(leaf, QuotaExhausted) or type(leaf).__name__ == "CostCapExceeded":
+            raise leaf from e
+        if isinstance(leaf, PermissionError):  # a refusal is an outcome, not a crash
+            answer = f"refused: {leaf}"
+        else:
+            error = describe_error(e)
     executed = [{"tool": e.tool, "decision": e.decision} for e in rt.audit.read(tenant=s.tenant)
                 if e.run_id == run_id and e.outcome == "executed"]
     return Trajectory(scenario_id=s.id, nodes=trace.nodes, tools=trace.tools, approvals_requested=approvals,
@@ -74,6 +103,7 @@ async def run_scenario(rt, s: Scenario, *, run: int = 0) -> Trajectory:
 
 def report_markdown(scenarios: list[Scenario], rows: list[Trajectory], *, sha: str) -> str:
     by_id = {s.id: s for s in scenarios}
+    rows = list({(t.scenario_id, t.run): t for t in rows}.values())  # latest row per (scenario, run)
     scores = [score(by_id[t.scenario_id], t) for t in rows if t.scenario_id in by_id]
     overall = aggregate(scores)
     lines = ["# Agent trajectory evaluation", "",
@@ -132,7 +162,8 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
         wanted = [s for s in scenarios if not args.only or s.id in args.only.split(",")]
         todo = [(s, r) for r in range(args.repeat) for i, s in enumerate(wanted)
                 if r == 0 or args.subset is None or i < args.subset]
-        done = {(t.scenario_id, t.run) for t in rows}
+        done = {(t.scenario_id, t.run) for t in rows if t.error is None}  # errored rows are retried
+        streak = ErrorStreak()
 
         async def go():
             async with AsyncExitStack() as stack:
@@ -152,6 +183,11 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs the 
                         f.write(t.model_dump_json() + "\n")
                     print(f"{s.id} run {r}: {len(t.tools)} tools, {t.approvals_requested} approvals, "
                           f"error={t.error}", flush=True)
+                    try:
+                        streak.add(t.error)
+                    except RepeatedError as e:
+                        print(f"Stopped at {s.id} run {r}: {e}. Fix it and re-run; errored rows are retried.")
+                        return
         asyncio.run(go())
     (args.results / "agent_eval.md").write_text(report_markdown(scenarios, rows, sha=sha), encoding="utf-8")
     print(json.dumps(aggregate([score(next(s for s in scenarios if s.id == t.scenario_id), t) for t in rows]), indent=1))
