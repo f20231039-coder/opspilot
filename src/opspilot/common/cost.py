@@ -38,8 +38,14 @@ class CostCallbackHandler(BaseCallbackHandler):
 
     raise_error = True  # let CostCapExceeded stop the run
 
-    def __init__(self, tracker: CostTracker) -> None:
-        self.tracker = tracker
+    def __init__(self, tracker) -> None:
+        """`tracker`: a CostTracker, or a function returning the current run's tracker (looked up per call,
+        so models built once - as the API builds them - still charge each run separately)."""
+        self._tracker = tracker
+
+    @property
+    def tracker(self) -> CostTracker:
+        return self._tracker() if callable(self._tracker) else self._tracker
 
     def on_llm_end(self, response: LLMResult, **kwargs: Any) -> None:
         for generations in response.generations:

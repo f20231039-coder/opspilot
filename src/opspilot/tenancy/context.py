@@ -43,6 +43,7 @@ class TenantConfig(BaseModel):
     demo_users: list[DemoUser]
     allowed_tools: list[str]
     sql_tables: list[str] = []  # tables model-written SQL may read (company-data server)
+    scope: str = ""  # what the knowledge base covers, in one line (triage uses it to tell in-scope from not)
 
 
 class TenantContext(BaseModel):

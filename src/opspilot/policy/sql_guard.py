@@ -13,6 +13,7 @@ import sqlglot
 from pydantic import BaseModel
 from sqlglot import exp
 from sqlglot.errors import ParseError
+from sqlglot.optimizer.scope import traverse_scope
 
 _QUERY = (exp.Select, exp.SetOperation)
 _FORBIDDEN = (exp.Insert, exp.Update, exp.Delete, exp.Drop, exp.Create, exp.Alter, exp.Command, exp.Pragma,
@@ -63,12 +64,23 @@ def check_sql(sql: str, *, allowed_tables: set[str], max_limit: int) -> str:
     for fn in tree.find_all(exp.Anonymous):
         if fn.name.lower() not in SAFE_FUNCTIONS:
             raise SqlRejected(f"function {fn.name}() is not allowed")
-    ctes = {cte.alias_or_name.lower() for cte in tree.find_all(exp.CTE)}
     allowed = {t.lower() for t in allowed_tables}
+
+    def refuse(table: exp.Table):
+        raise SqlRejected(f"table {table.sql(dialect='sqlite')} is not available; allowed: {', '.join(sorted(allowed))}")
     for table in tree.find_all(exp.Table):
-        name = table.name.lower()
-        if table.db or table.catalog or (name not in allowed and name not in ctes):
-            raise SqlRejected(f"table {table.sql(dialect='sqlite')} is not available; allowed: {', '.join(sorted(allowed))}")
+        if table.db or table.catalog:
+            refuse(table)
+    # Resolve every name in its own scope: a CTE only covers references inside the query that defines it,
+    # so "WITH secret AS (...)" in a subquery cannot make a real table named secret readable elsewhere.
+    try:
+        scopes = list(traverse_scope(tree))
+    except Exception as exc:
+        raise SqlRejected(f"could not resolve the query's tables: {exc}") from exc
+    for scope in scopes:
+        for source in scope.sources.values():
+            if isinstance(source, exp.Table) and source.name.lower() not in allowed:
+                refuse(source)
     limit = tree.args.get("limit")
     value = limit.expression if isinstance(limit, exp.Limit) else None
     if not (isinstance(value, exp.Literal) and value.is_int and int(value.this) <= max_limit):

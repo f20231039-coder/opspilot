@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from opspilot.agents.subgraphs.knowledge import KnowledgeDeps, build_knowledge_graph
 from opspilot.common.contracts import Document, Edge
 from opspilot.knowledge.answer import KnowledgeAnswer
-from opspilot.knowledge.asof import AsOfError, resolve_as_of
+from opspilot.knowledge.asof import AS_OF_ERROR, AsOfError, resolve_as_of
 from opspilot.knowledge.version_graph.changes import ApiChange
 
 
@@ -47,7 +47,7 @@ def create_knowledge_server(tenant: str, deps: KnowledgeDeps) -> MCPServer:
         try:
             resolve_as_of(as_of, deps.calendar_for(tenant), earliest=None)
         except AsOfError as exc:
-            raise ToolError(str(exc)) from exc
+            raise ToolError(f"{AS_OF_ERROR}{exc}") from exc
         state = knowledge.invoke({"question": question, "tenant": tenant, "as_of_raw": as_of})
         if state.get("error"):
             raise ToolError(state["error"])

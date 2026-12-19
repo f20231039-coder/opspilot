@@ -4,6 +4,7 @@ from pydantic import BaseModel
 
 from opspilot.api.deps import Caller, require
 from opspilot.api.sse import follow
+from opspilot.knowledge.asof import AsOfError
 from opspilot.tenancy.context import TenantContext, role_at_least
 
 router = APIRouter()
@@ -17,6 +18,11 @@ class RunRequest(BaseModel):
 @router.post("/runs", status_code=202)
 async def start_run(body: RunRequest, request: Request, ctx: Caller) -> dict:
     require(ctx, "operator")
+    if body.as_of:
+        try:
+            request.app.state.check_as_of(ctx.tenant_id, body.as_of)
+        except AsOfError as exc:
+            raise HTTPException(422, f"as_of: {exc}") from exc
     rec = await request.app.state.manager.start(ctx, body.ticket, body.as_of)
     return {"run_id": rec.run_id}
 

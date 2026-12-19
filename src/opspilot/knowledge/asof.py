@@ -15,6 +15,9 @@ _LATEST = {"", "latest", "now", "current"}
 ACCEPTED = "a date as YYYY-MM-DD, a release such as v2.0, or 'latest'"
 
 
+AS_OF_ERROR = "invalid as_of: "  # prefix of the tool error, so agents can tell it from other failures
+
+
 class AsOfError(ValueError):
     """An as_of value the user must correct."""
 

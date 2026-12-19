@@ -13,6 +13,7 @@ never be counted as free.
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Literal
 
@@ -94,20 +95,21 @@ def rate_limiter_for(model_id: str, settings: Settings) -> InMemoryRateLimiter |
 PAID_PROVIDERS = ("bedrock", "bedrock_converse", "bedrock_mantle")
 MANTLE_URL = "https://bedrock-mantle.{region}.api.aws/v1"
 
-_run: CostTracker | None = None
+_run: ContextVar[CostTracker | None] = ContextVar("opspilot_cost_run", default=None)
 
 
 def start_run(settings: Settings | None = None, *, cap_usd: float | None = None) -> CostTracker:
-    """Begin a run: a fresh tracker that every model built from now on reports to."""
-    global _run
+    """Begin a run: a fresh tracker for this context (an asyncio task or a script's main flow).
+    Models report to the tracker current when each call ends, so one model can serve many runs."""
     settings = settings or get_settings()
     cap = settings.models.max_cost_usd_per_run if cap_usd is None else cap_usd
-    _run = CostTracker(cap, settings.models.prices)
-    return _run
+    tracker = CostTracker(cap, settings.models.prices)
+    _run.set(tracker)
+    return tracker
 
 
 def run_tracker(settings: Settings | None = None) -> CostTracker:
-    return _run if _run is not None else start_run(settings)
+    return _run.get() or start_run(settings)
 
 
 def _check_price(model_id: str, settings: Settings) -> None:
@@ -140,7 +142,7 @@ def build_model(model_id: str, settings: Settings) -> BaseChatModel:
     return _provider_model(model_id, settings, temperature=0, timeout=settings.models.timeout_s,
                            max_retries=settings.models.max_retries,
                            rate_limiter=rate_limiter_for(model_id, settings),
-                           callbacks=[CostCallbackHandler(run_tracker(settings))])
+                           callbacks=[CostCallbackHandler(lambda: run_tracker(settings))])
 
 
 def get_chat_model(role: str, *, settings: Settings | None = None) -> BaseChatModel | Runnable:

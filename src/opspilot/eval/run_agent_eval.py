@@ -85,11 +85,13 @@ async def run_scenario(rt, s: Scenario, *, run: int = 0) -> Trajectory:
             out = await rt.graph.ainvoke(Command(resume=decision), config)
         answer = out.get("answer", "") or ""
     except Exception as e:
-        from opspilot.common.llm import QuotaExhausted
+        from opspilot.common.llm import QUOTA_ERRORS, QuotaExhausted
 
         leaf = leaf_error(e)
         if isinstance(leaf, QuotaExhausted) or type(leaf).__name__ == "CostCapExceeded":
             raise leaf from e
+        if isinstance(leaf, QUOTA_ERRORS):  # a provider limit or outage stops the run; it is not a wrong answer
+            raise QuotaExhausted(f"the model cannot serve right now (quota or outage): {leaf}") from e
         if isinstance(leaf, PermissionError):  # a refusal is an outcome, not a crash
             answer = f"refused: {leaf}"
         else:

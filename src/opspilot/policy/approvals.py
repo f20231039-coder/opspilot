@@ -32,4 +32,6 @@ class ApprovalDecision(BaseModel):
     def _approve_names_what_it_approves(self):
         if self.decision == "approve" and not self.seen_args_hash:
             raise ValueError("an approval must carry seen_args_hash, the hash of the arguments that were shown")
+        if self.decision == "edit" and self.edited_args is None:
+            raise ValueError("an edit must carry edited_args, the arguments being approved")
         return self

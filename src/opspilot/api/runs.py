@@ -14,6 +14,7 @@ from langgraph.types import Command
 
 from opspilot.agents.threads import check_thread_owner
 from opspilot.agents.tracing import langfuse_callbacks, run_config
+from opspilot.common.llm import start_run
 from opspilot.tenancy.context import TenantContext
 
 SPECIALISTS = ("knowledge", "data", "action")
@@ -87,6 +88,7 @@ class RunManager:
         task.add_done_callback(self._tasks.discard)
 
     async def _drive(self, rec: RunRecord, graph_input) -> None:
+        start_run()  # this task's own cost tracker: the per-run cap applies per run, not per process
         try:
             rt = await self.runtime_for(rec.tenant)
             if isinstance(graph_input, dict):  # new input (not an approval decision): owner only
@@ -109,6 +111,35 @@ class RunManager:
 
     def pending(self, tenant: str) -> list[RunRecord]:
         return [r for r in self.runs.values() if r.tenant == tenant and r.status == "interrupted" and r.interrupt]
+
+    async def recover(self, tenants: list[str]) -> int:
+        """Rebuild runs paused at an approval from the checkpoints on disk (after an API restart).
+        Only threads keyed to the tenant are read; the owner comes from the saved state."""
+        found = 0
+        known = {r.config.get("configurable", {}).get("thread_id") for r in self.runs.values()}
+        for tenant in tenants:
+            rt = await self.runtime_for(tenant)
+            saver = rt.graph.checkpointer
+            if saver is None:
+                continue
+            threads: list[str] = []
+            async for checkpoint in saver.alist(None):  # collect first: reading state inside the cursor deadlocks
+                thread = checkpoint.config["configurable"]["thread_id"]
+                if thread not in threads and thread not in known and thread.startswith(f"{tenant}:"):
+                    threads.append(thread)
+            for thread in threads:
+                config = {"configurable": {"thread_id": thread}}
+                snapshot = await rt.graph.aget_state(config)
+                values = snapshot.values or {}
+                if not snapshot.interrupts or values.get("tenant_id") != tenant:
+                    continue
+                rec = RunRecord(run_id=values.get("run_id") or uuid.uuid4().hex, tenant=tenant,
+                                user_id=values["user_id"], config=config)
+                rec.status, rec.interrupt = "interrupted", snapshot.interrupts[0].value
+                rec.emit("interrupt", {"run_id": rec.run_id, "recovered": True, **rec.interrupt})
+                self.runs[rec.run_id] = rec
+                found += 1
+        return found
 
     def by_proposal(self, tenant: str, proposal_id: str) -> RunRecord | None:
         return next((r for r in self.pending(tenant) if r.interrupt["proposal"]["id"] == proposal_id), None)

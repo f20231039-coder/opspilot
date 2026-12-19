@@ -97,8 +97,8 @@ def build_graph(deps: AgentDeps, checkpointer) -> CompiledStateGraph:
                             ["abstain", "supervisor", "synthesize"])
     g.add_conditional_edges("supervisor", lambda s: "synthesize" if s.get("next_agent") == "finish" else s["next_agent"],
                             ["knowledge", "data", "action", "synthesize"])
-    for name in ("knowledge", "data"):
-        g.add_edge(name, "supervisor")
+    g.add_conditional_edges("knowledge", knowledge_route, ["abstain", "supervisor"])
+    g.add_edge("data", "supervisor")
     if deps.action_gate:
         g.add_node("policy_check", deps.action_gate.policy_check)
         g.add_node("approval", deps.action_gate.approval)
@@ -120,3 +120,8 @@ def build_graph(deps: AgentDeps, checkpointer) -> CompiledStateGraph:
         g.add_edge("synthesize", END)
     g.add_edge("abstain", END)
     return g.compile(checkpointer=checkpointer)
+
+
+def knowledge_route(state) -> str:
+    """An as-of the knowledge base cannot use ends the run with a clear refusal, never a guess."""
+    return "abstain" if state.get("abstain_reason") == "invalid_as_of" else "supervisor"

@@ -7,7 +7,8 @@ Return:
 - `intent`: "knowledge" (how something works or what a rule/document says), "data" (numbers or
   records from the company database), "action" (the user wants something done, e.g. an issue filed),
   "multi" (needs several of these), or "out_of_scope" (unrelated to the company's docs, data or
-  operations, or a request to do something unsafe).
+  operations, or a request to do something unsafe). The company's knowledge base and tables are
+  listed above the request: a question about anything they cover is in scope.
 - `severity`: sev1 (outage or regulatory breach now) to sev4 (question, no impact).
 - `owner_team`: the team that should own it (short name, e.g. "payments", "platform", "compliance").
 - `as_of`: the date or version the request is about, exactly as written, or null.

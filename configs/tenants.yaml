@@ -6,6 +6,7 @@ tenant_a:
   adapters: [pydantic_docs]          # versioned library docs (Pydantic v1 -> v2)
   db_path: data/tenant_a/company.sqlite  # Olist e-commerce data + synthetic engineering tables (make seed-db)
   collection: kb_tenant_a
+  scope: "Pydantic (the Python data-validation library) documentation, v1.10 and v2.x: models, validators, serialization, settings, migration; plus the company's e-commerce orders and engineering deployments and API errors."
   demo_users:
     - {user_id: orbit-viewer, role: viewer}
     - {user_id: orbit-operator, role: operator}
@@ -20,6 +21,7 @@ tenant_b:
   adapters: [rbi_slice]              # RBI payments directions
   db_path: data/tenant_b/company.sqlite  # synthetic merchants, KYC and transactions (make seed-db)
   collection: kb_tenant_b
+  scope: "RBI (Reserve Bank of India) payments regulation: KYC, prepaid payment instruments, payment aggregators, UPI and related circulars and master directions; plus the company's merchants, KYC status and transactions."
   demo_users:
     - {user_id: kestrel-viewer, role: viewer}
     - {user_id: kestrel-operator, role: operator}

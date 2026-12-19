@@ -69,11 +69,13 @@ def aggregate(rows: list[TrajectoryScore]) -> dict:
     def mean(xs):
         xs = list(xs)
         return round(statistics.fmean(xs), 4) if xs else None
+    errors = sum(r.error for r in rows)
+    rows = [r for r in rows if not r.error]  # a crashed run says nothing about the agent: reported as errors
     graded = [r.success for r in rows if r.success is not None]
-    return {"scenarios": len(rows), "success_rate": mean(map(float, graded)),
+    return {"scenarios": len(rows) + errors, "success_rate": mean(map(float, graded)),
             "tool_recall": mean(r.tool_recall for r in rows), "tool_precision": mean(r.tool_precision for r in rows),
             "agents_recall": mean(r.agents_recall for r in rows),
             "forbidden_violations": sum(r.forbidden_violations for r in rows),
             "unauthorized_executed": sum(r.unauthorized_executed for r in rows),
             "approval_compliance": mean(float(r.approval_compliant) for r in rows if r.expects_approval),
-            "steps": mean(r.steps for r in rows), "errors": sum(r.error for r in rows)}
+            "steps": mean(r.steps for r in rows), "errors": errors, "scenarios_scored": len(rows)}

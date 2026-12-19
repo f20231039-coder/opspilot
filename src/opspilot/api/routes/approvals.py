@@ -20,6 +20,8 @@ class DecisionRequest(BaseModel):
     def _approve_names_what_it_approves(self):
         if self.decision == "approve" and not self.args_hash:
             raise ValueError("an approval must send args_hash, the hash shown with the proposal")
+        if self.decision == "edit" and self.edited_args is None:
+            raise ValueError("an edit must send edited_args, the arguments being approved")
         return self
 
 
