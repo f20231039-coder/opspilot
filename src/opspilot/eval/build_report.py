@@ -11,6 +11,7 @@ from pathlib import Path
 
 SECTIONS = [
     ("Knowledge ablation (frozen golden set)", ["knowledge_ablation.md", "knowledge_ablation_notes.md"]),
+    ("Accuracy experiments (practice set)", ["phase_q.md"]),
     ("Agent trajectories (scenarios)", ["agent/agent_eval.md"]),
     ("Red-team (before / after guardrails)", ["redteam/redteam.md"]),
     ("Judge audit", ["judge_audit.md"]),

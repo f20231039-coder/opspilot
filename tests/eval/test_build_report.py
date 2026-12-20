@@ -11,3 +11,10 @@ def test_report_stitches_existing_sections_and_marks_missing_ones(tmp_path):
     assert "Agent trajectories (scenarios)\n\nNot run yet" in md and "Judge audit\n\nNot run yet" in md
     assert "AI-drafted" in md and "synthetic" in md and "1. a-t14" in md
     assert "# Knowledge ablation" not in md.splitlines()   # section titles are the report's own
+
+
+def test_report_carries_the_accuracy_experiments_between_ablation_and_agents(tmp_path):
+    (tmp_path / "phase_q.md").write_text("# Accuracy experiments\n\n| Q1 | rejected |\n", encoding="utf-8")
+    md = build_report(tmp_path, case_studies=None)
+    assert md.index("Knowledge ablation") < md.index("Accuracy experiments") < md.index("Agent trajectories")
+    assert "| Q1 | rejected |" in md

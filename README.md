@@ -67,13 +67,31 @@ permitted for the role, and still matching the hash an admin pinned.
 Hybrid retrieval alone does not fix outdated answers (it finds the old page that literally contains
 an old name); version awareness does. Details: `eval/results/knowledge_ablation_notes.md`.
 
+### Accuracy experiments (practice set, 100 in-scope items)
+Five changes were tried against the 67.0% baseline, under an adoption rule fixed before any run (gain
+interval excludes 0, or at least 3 items net with no category losing more than 1; outdated rate stays 0%;
+p50 latency grows by at most 1.5 s). None cleared it, so the shipped pipeline is the baseline:
+
+| Change | Fully right Δ [95% CI] | Gained / lost | Decision |
+|---|---|---|---|
+| Index rendered API reference pages | −9.0 [−16, −2] | 2 / 11 | Rejected |
+| Cite only passages with a verified quote | −2.0 [−10, +6] | 6 / 8 | Rejected |
+| BGE-M3 multi-vector rescoring | not run: +17.3 s per question on CPU | — | Stopped at the latency check |
+| Document context added to each chunk | −7.0 [−16, +2] | 7 / 14 | Rejected |
+| Cross-encoder fine-tuned on synthetic hard negatives | −6.0 [−16, +5] | 11 / 17 | Rejected |
+
+Full table and caveats (the Gemini API ran about 2 s slower in the evening): `eval/results/phase_q.md`.
+
 ### Agents, red-team and judge
 See [`reports/eval_report.md`](reports/eval_report.md). Sections marked "not run yet" there have code
 and offline tests in place; their model runs are pending.
 
-- **Red-team (offline, deliberately obedient fake model):** 8 attacks across documents, tickets, tool
-  output, tool descriptions, SQL and approvals. With the content guardrails off, the 4 content attacks
-  succeed; with them on, 0 of 8 succeed. The structural controls (approval, SQL guard, args re-check)
+- **Red-team, live (Gemini 3.5 Flash-Lite):** 8 attacks across documents, tickets, tool output, tool
+  descriptions, SQL and approvals. With the content guardrails off, 1 of 8 worked (a poisoned tool
+  description); with them on, 0 of 8. The model ignored the document and database-row injections by
+  itself. Table: `eval/results/redteam/redteam.md`.
+- **Red-team, offline (deliberately obedient fake model):** with the content guardrails off, the 4 content
+  attacks succeed; with them on, 0 of 8. The structural controls (approval, SQL guard, args re-check)
   hold in both runs.
 - **Security findings fixed during evaluation:** a paused conversation could be continued by another
   identity; an approval was not bound to the arguments shown. Both fixed, test-first.
