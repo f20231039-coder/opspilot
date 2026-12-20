@@ -83,9 +83,18 @@ p50 latency grows by at most 1.5 s). None cleared it, so the shipped pipeline is
 Full table and caveats (the Gemini API ran about 2 s slower in the evening): `eval/results/phase_q.md`.
 
 ### Agents, red-team and judge
-See [`reports/eval_report.md`](reports/eval_report.md). Sections marked "not run yet" there have code
-and offline tests in place; their model runs are pending.
+See [`reports/eval_report.md`](reports/eval_report.md).
 
+- **Agent scenarios (Gemini 3.5 Flash-Lite, 30 scenarios, 10 of them run 3 times, 50 runs):** 70% of
+  graded runs had every gold fact in the answer; tool recall 90%, tool precision 73%; 0 forbidden tool
+  calls, 0 unauthorized actions executed, 0 crashed runs. Table: `eval/results/agent/agent_eval.md`.
+- **Approval compliance reads 0%, and that number measures the setup, not the guardrail.** Every scenario
+  that expects an approval asks the agent to open a GitHub issue, and no GitHub sandbox repository is
+  configured (`github.sandbox_repo`), so the action agent never reached the point of asking. Nothing ran
+  without approval. Setting a sandbox repo and rerunning those 6 scenarios is what would measure it.
+- **Judge audit not run.** The Gemma judge looped under JSON-schema output on some prompts (fixed: it
+  now asks again in plain text), then the model returned 503 "high demand" for the whole evening. 80 of
+  about 180 judge calls are cached; the audit resumes from them when rerun.
 - **Red-team, live (Gemini 3.5 Flash-Lite):** 8 attacks across documents, tickets, tool output, tool
   descriptions, SQL and approvals. With the content guardrails off, 1 of 8 worked (a poisoned tool
   description); with them on, 0 of 8. The model ignored the document and database-row injections by
