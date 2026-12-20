@@ -99,11 +99,30 @@ class CachedModel:
                 return self.model.with_structured_output(schema).invoke(messages)
             except QuotaExhausted:
                 raise
-            except Exception:
-                if attempt == self.tries - 1:
+            except Exception:  # noqa: BLE001 - any judge failure gets the plain-text retry
+                try:   # Gemma loops on some prompts under JSON-schema decoding but answers them as text
+                    return self._as_text(schema, messages)
+                except QuotaExhausted:
                     raise
+                except Exception:
+                    if attempt == self.tries - 1:
+                        raise
                 self.sleep(15 * 2 ** attempt)
         raise AssertionError("unreachable")
+
+    def _as_text(self, schema, messages):
+        """Ask for the same answer as a JSON object in plain text and validate it against the schema."""
+        import re
+
+        fields = ", ".join(schema.model_json_schema()["properties"])
+        ask = [*messages[:-1], (messages[-1][0], f"{messages[-1][1]}\n\nReply with only a JSON object with the keys: {fields}.")]
+        content = self.model.invoke(ask).content
+        if isinstance(content, list):
+            content = "".join(p.get("text", "") for p in content if isinstance(p, dict) and p.get("type") == "text")
+        found = re.search(r"\{.*\}", content, re.DOTALL)
+        if not found:
+            raise ValueError(f"no JSON object in the judge's text answer: {content[:200]!r}")
+        return schema.model_validate_json(found.group(0))
 
     def with_structured_output(self, schema):
         outer = self

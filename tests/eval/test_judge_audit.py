@@ -181,3 +181,31 @@ def test_the_cached_judge_retries_brief_overloads_but_not_a_daily_quota_stop(tmp
         raise QuotaExhausted("daily limit")
     with pytest.raises(QuotaExhausted):
         grade_answer(CachedModel(Scripted(out), tmp_path / "d.jsonl", sleep=waits.append), question="q", gold="g", answer="a")
+
+
+def test_a_judge_call_that_hangs_in_structured_mode_is_asked_again_in_plain_text(tmp_path):
+    """Gemma loops forever on some prompts under Google's JSON-schema decoding but answers them as text."""
+    from types import SimpleNamespace
+
+    from opspilot.eval.judge_audit import CachedModel
+
+    class HangsWhenStructured:
+        def __init__(self):
+            self.plain = []
+
+        def with_structured_output(self, schema):
+            class Bound:
+                def invoke(self, messages):
+                    raise RuntimeError("504 DEADLINE_EXCEEDED")
+            return Bound()
+
+        def invoke(self, messages):
+            self.plain.append(messages)
+            return SimpleNamespace(content=[{"type": "thinking", "thinking": "x"},
+                                            {"type": "text", "text": 'Sure.\n```json\n{"winner": "2", "reason": "r"}\n```'}])
+
+    judge = HangsWhenStructured()
+    model = CachedModel(judge, tmp_path / "c.jsonl", sleep=lambda s: None)
+    assert pairwise(model, "q", "g", "a", "b") == "inconsistent"   # "2" in both orders: b, then a
+    assert len(judge.plain) == 2 and "JSON" in str(judge.plain[0][-1])
+    assert CachedModel(judge, tmp_path / "c.jsonl").store   # the text answers are cached like any other
