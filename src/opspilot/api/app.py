@@ -37,6 +37,10 @@ def create_app(*, manager: RunManager | None = None, tenants: dict[str, TenantCo
     app.state.check_as_of = check_as_of or _stored_as_of_check()
     for module in (runs, approvals, documents):
         app.include_router(module.router)
+
+    @app.get("/health")
+    async def health() -> dict:  # no user needed: the website only checks that the API answers
+        return {"ok": True}
     return app
 
 

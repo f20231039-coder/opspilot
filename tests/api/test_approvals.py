@@ -54,6 +54,9 @@ def test_approval_resumes_the_run_to_an_answer(tmp_path):
     r, rest, queue, audit = asyncio.run(go())
     assert r.status_code == 202
     assert rest[-1]["event"] == "done" and "2.9.0" in rest[-1]["data"]["answer"] and rest[-1]["data"]["grounded"]
+    done = rest[-1]["data"]
+    assert done["elapsed_s"] >= 0 and isinstance(done["model"], str) and done["cost_usd"] >= 0
+    assert set(done["tokens"]) == {"input", "output"}
     assert "execute_tool" in [e["data"]["node"] for e in rest if e["event"] == "node"]
     assert queue == []
     [event] = audit
