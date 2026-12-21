@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { RunEvent } from "@/lib/api";
+import { decide as sendDecision, followRun, health, startRun, TENANTS, type RunEvent } from "@/lib/api";
 import { playEvents, type Playback } from "@/lib/player";
 import { loadIndex, loadRun, type RecordedRun, type RunSummary } from "@/lib/replay";
 import { applyEvent, EMPTY, type RunView as View } from "@/lib/run";
 
 import { Inbox, type TicketStatus } from "./inbox";
+import { LiveControls, tenantOf, type LiveSettings } from "./live-controls";
 import { RunView } from "./run-view";
 
 const reducedMotion = () =>
@@ -47,9 +48,16 @@ export function Demo() {
   const viewRef = useRef<View>(EMPTY);
   const cache = useRef(new Map<string, RecordedRun>());
   const latest = useRef<string | null>(null); // the ticket picked last; a slower load for an older pick is dropped
+  const [ticketText, setTicketText] = useState("");
+  const [apiUp, setApiUp] = useState(false);
+  const [live, setLive] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [settings, setSettings] = useState<LiveSettings>({ userId: "orbit-operator", asOf: "", ticket: "" });
+  const liveRun = useRef<{ runId: string; owner: string; key: string } | null>(null);
 
   useEffect(() => {
     loadIndex().then(setRuns).catch((e) => setLoadError(String(e)));
+    health().then(setApiUp);
     return () => playback.current?.cancel();
   }, []);
 
@@ -95,21 +103,94 @@ export function Demo() {
     play(branch, run);
   }, [play, run]);
 
+  const apply = useCallback((key: string, kind: string) => (e: RunEvent) => {
+    viewRef.current = applyEvent(viewRef.current, e);
+    setView(viewRef.current);
+    setStatuses((s) => ({ ...s, [key]: statusOf(viewRef.current, { kind } as RecordedRun) }));
+  }, []);
+
+  const fail = useCallback((key: string, err: unknown) => {
+    viewRef.current = { ...viewRef.current, status: "failed", approval: null, error: String(err) };
+    setView(viewRef.current);
+    setStatuses((s) => ({ ...s, [key]: "failed" }));
+  }, []);
+
+  const runLive = useCallback(async (key: string, text: string, userId: string, asOf: string) => {
+    playback.current?.cancel();
+    latest.current = key;
+    setSelected(key);
+    setTicketText(text);
+    setRun(null);
+    viewRef.current = { ...EMPTY, status: "running" };
+    setView(viewRef.current);
+    setStatuses((s) => ({ ...s, [key]: "working" }));
+    setBusy(true);
+    try {
+      const runId = await startRun(userId, text, asOf.trim() || null);
+      liveRun.current = { runId, owner: userId, key };
+      await followRun(userId, runId, 0, apply(key, "answer"));
+    } catch (e) {
+      fail(key, e);
+    } finally {
+      setBusy(false);
+    }
+  }, [apply, fail]);
+
+  const pickLive = useCallback(async (id: string) => {
+    try {
+      const r = cache.current.get(id) ?? (await loadRun(id));
+      cache.current.set(id, r);
+      // run as the chosen user when they belong to this ticket's company, else as that company's operator
+      const userId = tenantOf(settings.userId) === r.tenant ? settings.userId
+        : TENANTS.find((t) => t.id === r.tenant)?.users.find((u) => u.role === "operator")?.id ?? settings.userId;
+      await runLive(id, r.ticket, userId, r.as_of ?? "");
+    } catch (e) {
+      fail(id, e);
+    }
+  }, [fail, runLive, settings.userId]);
+
+  const decideLive = useCallback(async (d: "approve" | "reject") => {
+    const lr = liveRun.current;
+    const approval = viewRef.current.approval;
+    if (!lr || !approval) return;
+    setBusy(true);
+    try {
+      await sendDecision(settings.userId, approval.proposal.id,
+        d === "approve" ? { decision: "approve", args_hash: approval.argsHash } : { decision: "reject" });
+      viewRef.current = { ...viewRef.current, status: "running", approval: null };
+      setView(viewRef.current);
+      await followRun(lr.owner, lr.runId, viewRef.current.lastId, apply(lr.key, "answer"));
+    } catch (e) {
+      viewRef.current = { ...viewRef.current, error: String(e) };
+      setView({ ...viewRef.current, status: viewRef.current.status });
+      fail(lr.key, e);
+    } finally {
+      setBusy(false);
+    }
+  }, [apply, fail, settings.userId]);
+
   const step: 1 | 2 | 3 = !selected ? 1 : view.status === "waiting" || view.status === "done" ? 3 : 2;
   const current = run && run.id === selected ? run : null;
+  const liveOn = apiUp && live;
 
   return (
     <div data-demo-ready={runs ? "" : undefined} className="space-y-5">
       <HowTo step={step} />
+      {apiUp ? (
+        <LiveControls live={live} onLive={setLive} settings={settings} onChange={setSettings} busy={busy}
+          onRun={() => runLive("custom", settings.ticket.trim(), settings.userId, settings.asOf)} />
+      ) : null}
       <div className="overflow-hidden rounded-2xl bg-win text-cream shadow-[0_28px_60px_-28px_rgba(36,28,23,0.55)]">
         <div className="flex items-center justify-between gap-3 border-b border-win-line px-4 py-2.5 font-mono text-[12px] text-win-muted">
-          <span>Orbit Labs · Kestrel Pay · ops inbox</span><span>Replaying real recorded runs</span>
+          <span>Orbit Labs · Kestrel Pay · ops inbox</span><span>{liveOn ? "Live: running on your local API" : "Replaying real recorded runs"}</span>
         </div>
         <div className="grid md:grid-cols-[minmax(0,300px)_minmax(0,1fr)]">
-          {runs ? <Inbox runs={runs} selected={selected} statuses={statuses} onPick={pick} />
+          {runs ? <Inbox runs={runs} selected={selected} statuses={statuses} onPick={liveOn ? pickLive : pick} />
             : <p className="p-4 text-[14px] text-win-muted">{loadError ? `Could not load the recorded runs: ${loadError}` : "Loading…"}</p>}
           <div className="min-h-[420px] p-4 md:p-5">
-            {current ? (
+            {liveOn && selected && !current ? (
+              <RunView view={view} ticket={ticketText} onDecide={decideLive} canReject busy={busy} />
+            ) : current ? (
               <RunView view={view} ticket={current.ticket} onDecide={decide}
                 canReject={Boolean(current.branches?.reject)} />
             ) : selected ? (

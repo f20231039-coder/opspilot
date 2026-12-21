@@ -100,3 +100,17 @@ export async function followRun(user: string, runId: string, after: number, onEv
   }
   parseFrames(buffer).forEach(onEvent);
 }
+
+/** True when the local API answers within `timeoutMs`; the hosted site has no API, so this is false there. */
+export async function health(timeoutMs = 1500): Promise<boolean> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), timeoutMs);
+  try {
+    const res = await fetch("/api/health", { signal: abort.signal });
+    return res.ok && ((await res.json()) as { ok?: boolean }).ok === true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
