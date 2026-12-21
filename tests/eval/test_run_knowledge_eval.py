@@ -63,3 +63,13 @@ def test_other_errors_propagate_and_write_nothing(tmp_path):
 def test_rows_are_json_lines(tmp_path):
     out = run_eval(System(), ITEMS[:1], out=tmp_path / "fake.jsonl")
     assert json.loads(out.read_text(encoding="utf-8").splitlines()[0])["id"] == "a-001"
+
+
+def test_rows_record_what_the_second_model_did(tmp_path):
+    class Second:
+        name = "full"
+
+        def answer(self, item):
+            return SystemAnswer(answer="a", cited_doc_ids=["d"], abstained=False, extra={"second_opinion": "used"})
+    out = run_eval(Second(), [gi(1)], out=tmp_path / "rows.jsonl")
+    assert read_rows(out)[0].second_opinion == "used"

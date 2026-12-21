@@ -18,7 +18,9 @@ V2 = {
     "docs/concepts/validators.md": "# Validators\n\nUse `@field_validator`.\n",
     "docs/concepts/models.md": "# Models\n\nCall `.model_dump()` to export a model.\n",
     "docs/migration.md": ("# Migration Guide\n\n| Pydantic V1 | Pydantic V2 |\n| --- | --- |\n"
-                          "| `@validator` | `@field_validator` |\n| `.dict()` | `.model_dump()` |\n"),
+                          "| `@validator` | `@field_validator` |\n| `.dict()` | `.model_dump()` |\n"
+                          "\n### Changes to config\n\n* The following config settings have been renamed:\n"
+                          "    * `orm_mode` \u2192 `from_attributes`\n"),
     "HISTORY.md": "## v2.0 (2023-06-30)\n\n* first 2.0 release\n\n## v1.10.0 (2022-08-30)\n\n* first 1.10 release\n",
     "docs/api/config.md": "::: pydantic.config\n",
     "docs/api/gone.md": "::: pydantic_gone_pkg.things\n",

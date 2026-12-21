@@ -24,10 +24,12 @@ def _evidence_ids(evidence: ResolvedEvidence | None) -> list[str]:
 
 
 def _answer(question: str, evidence: ResolvedEvidence, model, as_of: str | None, *,
-            verify_quotes: bool = False) -> SystemAnswer:
-    out = compose_answer(question, evidence, model=model, as_of=as_of, verify_quotes=verify_quotes)
+            verify_quotes: bool = False, partial_answers: bool = False, second=None) -> SystemAnswer:
+    out = compose_answer(question, evidence, model=model, as_of=as_of, verify_quotes=verify_quotes,
+                         partial_answers=partial_answers, second=second)
     return SystemAnswer(answer=out.answer, cited_doc_ids=[c.doc_id for c in out.citations], abstained=out.abstained,
-                        evidence_doc_ids=_evidence_ids(evidence))
+                        evidence_doc_ids=_evidence_ids(evidence),
+                        extra={"second_opinion": out.second_opinion} if out.second_opinion else {})
 
 
 class NaiveSystem:
@@ -57,8 +59,8 @@ class FullSystem:
     name = "full"
 
     def __init__(self, client, embedder, model, resources: dict, *, reranker, candidates: int = 30,
-                 verify_quotes: bool = False) -> None:
-        self.verify_quotes = verify_quotes
+                 verify_quotes: bool = False, partial_answers: bool = False, second=None) -> None:
+        self.verify_quotes, self.partial_answers, self.second = verify_quotes, partial_answers, second
         """resources: tenant -> {"graph": VersionGraph, "changes": ChangeIndex}."""
         self.retriever = HybridRetriever(client, embedder, reranker, candidates=candidates)
         self.model = model
@@ -74,7 +76,7 @@ class FullSystem:
                                     tenant=item.tenant, as_of=as_of, query=item.question, keep=KEEP,
                                     timeline=timeline)
         return _answer(item.question, evidence, self.model, as_of.isoformat() if as_of else None,
-                       verify_quotes=self.verify_quotes)
+                       verify_quotes=self.verify_quotes, partial_answers=self.partial_answers, second=self.second)
 
 
 class AgenticSystem:
@@ -84,7 +86,8 @@ class AgenticSystem:
 
     name = "agentic"
 
-    def __init__(self, client, embedder, model, resources: dict, *, reranker, candidates: int = 30, settings=None) -> None:
+    def __init__(self, client, embedder, model, resources: dict, *, reranker, candidates: int = 30, settings=None,
+                 second=None) -> None:
         from opspilot.agents.subgraphs.knowledge import KnowledgeDeps, build_knowledge_graph
         from opspilot.common.config import Settings
 
@@ -94,7 +97,7 @@ class AgenticSystem:
         deps = KnowledgeDeps(retriever=retriever, graph_for=lambda t: resources[t]["graph"],
                              changes_for=lambda t: resources[t]["changes"],
                              calendar_for=lambda t: resources[t]["graph"].calendar,
-                             small=model, strong=model, settings=settings)
+                             small=model, strong=model, settings=settings, second=second)
         self.graph = build_knowledge_graph(deps)
 
     def answer(self, item: GoldenItem) -> SystemAnswer:

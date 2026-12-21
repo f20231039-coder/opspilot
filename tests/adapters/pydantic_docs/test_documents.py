@@ -80,6 +80,8 @@ def test_adapter_changes_and_edges_from_the_migration_guide(tmp_path):
     edges = {(e.target_doc, e.type) for e in adapter.edges(ctx, docs, parsed)}
     assert ("pyd_1.10_usage_validators", "renamed_to") in edges
     assert ("pyd_1.10_usage_models", "renamed_to") in edges  # `.dict()` is mentioned there
+    assert ("orm_mode", "from_attributes", "renamed") in changes  # config settings: history notes only
+    assert not any("orm_mode" in e.evidence_text for e in adapter.edges(ctx, docs, parsed))
 
 
 def test_pages_date_from_the_series_start_and_release_notes_included(tmp_path):

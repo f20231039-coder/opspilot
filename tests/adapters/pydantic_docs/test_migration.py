@@ -106,3 +106,67 @@ def test_symbol_pages_only_read_docs_pages():
     notes = make_doc(doc_id="pyd_release_1.10", tenant="tenant_a", version="1.10", kind="release_note", refs=[])
     pages = symbol_pages([notes], {notes.doc_id: _page("Deprecate `validator`.")}, version="1.10")
     assert pages == {}
+
+
+SETTINGS_EXCERPT = """# Migration guide
+
+### Changes to `pydantic.Field`
+
+The following properties have been removed from or changed in `Field`:
+
+* `const`
+* `min_items` (use `min_length` instead)
+* `final` (use the [typing.Final][] type hint instead)
+
+Field constraints are no longer automatically pushed down to the parameters of generics.
+
+### Changes to config
+
+* In Pydantic V2, to specify config on a model, you should set a class attribute called `model_config`.
+
+* The following config settings have been removed:
+    * `allow_mutation` \u2014 this has been removed. You should be able to use [`frozen`](api/config.md#frozen) equivalently.
+    * `getter_dict` \u2014 `orm_mode` has been removed, and this implementation detail is no longer necessary.
+    * `copy_on_model_validation`
+
+* The following config settings have been renamed:
+    * `allow_population_by_field_name` \u2192 `populate_by_name` (or `validate_by_name` starting in v2.11)
+    * `orm_mode` \u2192 `from_attributes`
+
+See the `ConfigDict` API reference for more details.
+"""
+
+
+def setting_changes():
+    from opspilot.ingest.adapters.pydantic_docs.migration import extract_setting_changes
+
+    return {(c.old_symbol, c.new_symbol, c.change)
+            for c in extract_setting_changes(parse_markdown(SETTINGS_EXCERPT), doc_id=GUIDE, tenant="tenant_a")}
+
+
+def test_config_settings_listed_as_removed_or_renamed_become_changes():
+    found = setting_changes()
+    assert {("allow_mutation", "frozen", "removed"), ("getter_dict", None, "removed"),
+            ("copy_on_model_validation", None, "removed"),
+            ("allow_population_by_field_name", "populate_by_name", "renamed"),
+            ("orm_mode", "from_attributes", "renamed")} <= found
+
+
+def test_field_properties_listed_as_removed_become_changes_with_their_replacement():
+    found = setting_changes()
+    assert {("const", None, "removed"), ("min_items", "min_length", "removed"), ("final", None, "removed")} <= found
+    assert not any(old in ("model_config", "ConfigDict") for old, _, _ in found)  # prose bullets are not settings
+
+
+def test_settings_are_not_api_changes_so_they_make_no_page_edges():
+    """A setting is one line of a page: marking the whole v1 page removed or renamed would be too coarse."""
+    assert extract_changes(parse_markdown(SETTINGS_EXCERPT), doc_id=GUIDE, tenant="tenant_a") == []
+
+
+def test_a_removed_name_with_a_replacement_says_what_to_use():
+    from opspilot.knowledge.resolve import change_note
+    from opspilot.knowledge.version_graph.changes import ApiChange
+
+    note = change_note(ApiChange(tenant="tenant_a", old_symbol="min_items", new_symbol="min_length", change="removed",
+                                 version="2.0", evidence="e", source_doc=GUIDE))
+    assert note == "`min_items` was removed in v2.0; use `min_length`"

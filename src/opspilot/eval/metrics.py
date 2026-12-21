@@ -27,6 +27,7 @@ class EvalRow(BaseModel):
     latency_s: float
     cost_usd: float = 0.0
     evidence_doc_ids: list[str] = []  # ranked documents the answer was written from (retrieval metrics)
+    second_opinion: str | None = None  # the first model declined: "used" / "declined" / "failed" (fix 4)
 
 
 class VersionOracle(Protocol):

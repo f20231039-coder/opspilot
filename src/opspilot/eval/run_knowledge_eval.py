@@ -69,7 +69,8 @@ def run_eval(system: KnowledgeSystem, items: list[GoldenItem], *, out: Path) -> 
             return out
         row = EvalRow(id=item.id, system=system.name, answer=got.answer, cited_doc_ids=got.cited_doc_ids,
                       abstained=got.abstained, latency_s=round(time.perf_counter() - start, 3),
-                      cost_usd=got.cost_usd, evidence_doc_ids=got.evidence_doc_ids)
+                      cost_usd=got.cost_usd, evidence_doc_ids=got.evidence_doc_ids,
+                      second_opinion=got.extra.get("second_opinion"))
         with out.open("a", encoding="utf-8") as f:
             f.write(json.dumps(row.model_dump()) + "\n")
     return out
@@ -140,6 +141,12 @@ def main(argv: list[str] | None = None) -> int:
         model_id = chosen
         model = build_model(model_id, settings)
         print(f"answering with {model_id}")
+        # a declined answer is asked again of this model (fix 4); its own failures leave the decline standing
+        second = build_model(settings.models.second_opinion, settings) if settings.models.second_opinion else None
+        if second is not None:
+            print(f"second opinion on declines: {settings.models.second_opinion}")
+        if settings.retrieval.partial_answers:
+            print("partial answers: on (three-way coverage)")
         resources = {t: {"graph": graphs[t], "changes": ChangeIndex(TenantStore(settings.data_dir, t).load_changes())}
                      for t in tenants}
         build = {"naive": lambda: NaiveSystem(client, embedder, model),
@@ -147,10 +154,11 @@ def main(argv: list[str] | None = None) -> int:
                                                 candidates=settings.retrieval.candidates),
                  "full": lambda: FullSystem(client, embedder, model, resources, reranker=reranker,
                                             candidates=settings.retrieval.candidates,
-                                            verify_quotes=settings.retrieval.quote_verified),
+                                            verify_quotes=settings.retrieval.quote_verified,
+                                            partial_answers=settings.retrieval.partial_answers, second=second),
                  "agentic": lambda: AgenticSystem(client, embedder, model, resources, reranker=reranker,
                                                   candidates=settings.retrieval.candidates,
-                                                  settings=settings.model_copy(deep=True))}
+                                                  settings=settings.model_copy(deep=True), second=second)}
         try:
             for name in args.systems.split(","):
                 out = run_eval(_QuotaGuarded(build[name](), model_id), items, out=args.results / f"knowledge_{name}.jsonl")

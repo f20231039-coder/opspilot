@@ -33,6 +33,8 @@ class ModelSettings(BaseModel):
     strong: str = "google_genai:gemini-flash-latest"
     fallback: str | None = None
     judge: str | None = None
+    # asked the same prompt when the answering model declines (free Gemini, or a priced Bedrock model)
+    second_opinion: str | None = None
     requests_per_minute: dict[str, int] = {}  # model id -> RPM limit (free-tier quotas)
     max_cost_usd_per_run: float = 0.05
     max_cost_usd_per_eval_run: float = 0.50  # an eval run answers ~300 questions; Bedrock fallback ~ $0.0013 each
@@ -53,6 +55,7 @@ class RetrievalSettings(BaseModel):
     multivector_candidates: int | None = None
     chunk_context: bool = False
     quote_verified: bool = False  # keep only citations whose quoted sentence is in the evidence (plan Q2)  # embed model-written chunk contexts (plan Q5); needs the contextualize job
+    partial_answers: bool = False  # three-way coverage (full / partial / none) instead of a yes/no decline
     embed_batch_size: int = 8
     candidates: int = 30
     keep: int = 8

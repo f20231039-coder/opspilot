@@ -64,7 +64,7 @@ def change_note(change: ApiChange) -> str:
     if change.change == "deprecated":
         return f"{old} was deprecated in {v}; use {new}" if change.new_symbol else f"{old} was deprecated in {v}"
     if change.change == "removed":
-        return f"{old} was removed in {v}"
+        return f"{old} was removed in {v}; use {new}" if change.new_symbol else f"{old} was removed in {v}"
     return f"{old} changed behaviour in {v}"
 
 

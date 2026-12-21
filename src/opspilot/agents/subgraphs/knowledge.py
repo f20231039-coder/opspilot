@@ -75,6 +75,7 @@ class KnowledgeDeps:
     strong: Any
     settings: Settings = field(default_factory=get_settings)
     chunks_for: Callable[[str], list[Chunk]] | None = None  # a tenant's chunks (document sections); optional
+    second: Any = None  # asked when the strong model declines (settings.models.second_opinion); optional
 
 
 def load_prompt(name: str) -> str:
@@ -155,7 +156,8 @@ def build_knowledge_graph(deps: KnowledgeDeps) -> CompiledStateGraph:
                                               abstained=True)}
         as_of = state.get("as_of")
         return {"answer": compose_answer(state["question"], evidence, model=deps.strong,
-                                         verify_quotes=retrieval.quote_verified,
+                                         verify_quotes=retrieval.quote_verified, second=deps.second,
+                                         partial_answers=retrieval.partial_answers,
                                          as_of=as_of.isoformat() if as_of else None)}
 
     def after_analyze(state: KnowledgeState) -> str:

@@ -102,7 +102,7 @@ def deps_from_settings() -> KnowledgeDeps:  # pragma: no cover - needs the built
     from functools import cache
 
     from opspilot.common.config import get_settings
-    from opspilot.common.llm import get_chat_model
+    from opspilot.common.llm import build_model, get_chat_model
     from opspilot.ingest.corpus import TenantStore
     from opspilot.knowledge.qdrant_store import shared_client
     from opspilot.knowledge.rerank import reranker_from_settings
@@ -121,7 +121,9 @@ def deps_from_settings() -> KnowledgeDeps:  # pragma: no cover - needs the built
                          calendar_for=lambda t: graph_for(t).calendar,
                          chunks_for=cache(lambda t: store(t).load_chunks()),
                          small=get_chat_model("small", settings=settings),
-                         strong=get_chat_model("strong", settings=settings), settings=settings)
+                         strong=get_chat_model("strong", settings=settings), settings=settings,
+                         second=build_model(settings.models.second_opinion, settings)
+                         if settings.models.second_opinion else None)
 
 
 def main(argv: list[str] | None = None) -> None:  # pragma: no cover - process entry point

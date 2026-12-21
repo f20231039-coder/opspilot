@@ -157,3 +157,17 @@ def test_only_unknown_filter_values_means_no_filter():
     d = deps([hit()], small, strong)
     build_knowledge_graph(d).invoke({"question": "How do validators work?", "tenant": "tenant_a"})
     assert d.retriever.filters[0] is None
+
+
+def test_a_declined_answer_is_asked_again_of_the_second_model():
+    from opspilot.knowledge.answer import _CoveredDraft
+
+    small = ScriptedModel(Analysis=[analysis()], Grade=[Grade(grade="sufficient")])
+    strong = ScriptedModel(_CoveredDraft=[_CoveredDraft(answer="Not in the evidence.", coverage="none")])
+    second = ScriptedModel(_CoveredDraft=[_CoveredDraft(answer="Use @field_validator [E1].", cited=["E1"],
+                                                        coverage="full")])
+    d = deps([hit()], small, strong)
+    d.second = second
+    d.settings.retrieval.partial_answers = True
+    out = build_knowledge_graph(d).invoke({"question": "How do I validate a field?", "tenant": "tenant_a"})
+    assert not out["answer"].abstained and out["answer"].second_opinion == "used"

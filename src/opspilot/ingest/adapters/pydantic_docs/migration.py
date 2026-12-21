@@ -6,6 +6,9 @@ Structure used (docs/migration.md):
   headings "`a` has been renamed to `b`"   -> renamed
   headings "`a` and `b` are deprecated"    -> deprecated (replacement from "replaced with `c`")
   headings "`a` is no longer ..."          -> behaviour (no edge: the API still exists)
+  "The following config settings have been removed: / renamed:" and "The following properties have been
+  removed from or changed in `Field`:" bullet lists -> setting changes (extract_setting_changes): history
+  notes only, never page edges
 """
 
 import re
@@ -21,6 +24,8 @@ _CODE = re.compile(r"`([^`]+)`")
 _SYMBOL = re.compile(r"^@?[A-Za-z_][\w.]*(\(\))?$")
 _CALL = re.compile(r"\.([A-Za-z_]\w*)\(")  # ".dict(" in prose or code: a method call
 _REPLACED = re.compile(r"`@?([\w.]+)`[^`]*?\bdeprecated\b[^`]*?replaced\s+with\s+\[?`@?([\w.]+)`", re.DOTALL)
+_USE = re.compile(r"\buse\s+\[?`@?([\w.]+)`")  # "use [`frozen`](...)": the replacement of a removed setting
+_SETTINGS_INTRO = re.compile(r"following (?:config settings|properties) have been (removed|renamed)", re.IGNORECASE)
 EDGE_FOR = {"renamed": EdgeType.renamed_to, "removed": EdgeType.removed_in, "deprecated": EdgeType.deprecated_in}
 
 
@@ -88,6 +93,42 @@ def extract_changes(parsed: ParsedDoc, *, doc_id: str, tenant: str,
                 key = (old, "deprecated")
                 if key in found and found[key].new_symbol is None:
                     found[key] = found[key].model_copy(update={"new_symbol": new})
+    return list(found.values())
+
+
+def extract_setting_changes(parsed: ParsedDoc, *, doc_id: str, tenant: str,
+                            version: str = MIGRATION_VERSION) -> list[ApiChange]:
+    """Config settings and Field properties the guide lists as removed or renamed.
+
+    Each bullet is its own block after an intro ("The following config settings have been renamed:"), so the
+    list kind is remembered until a block that is not a `name` bullet, or a new section. A setting is one line
+    of a page, so these feed history notes only: unlike extract_changes, they never become page edges.
+    """
+    found: dict[tuple[str, str], ApiChange] = {}
+    mode: str | None = None
+    section: tuple[str, ...] = ()
+    for block in parsed.blocks:
+        if tuple(block.section_path) != section:
+            mode, section = None, tuple(block.section_path)
+        text = block.text.strip()
+        if intro := _SETTINGS_INTRO.search(text):
+            mode = intro.group(1).lower()
+            continue
+        if mode is None:
+            continue
+        if block.kind != "list" or not text.lstrip("-*+ ").startswith("`"):
+            mode = None
+            continue
+        names = _symbols(text)
+        if not names:
+            continue
+        if mode == "renamed":
+            new = names[1] if len(names) > 1 else None
+        else:
+            use = _USE.search(text)
+            new = symbol(f"`{use.group(1)}`") if use else None
+        found.setdefault((names[0], mode), ApiChange(tenant=tenant, old_symbol=names[0], new_symbol=new, change=mode,
+                                                     version=version, evidence=text[:400], source_doc=doc_id))
     return list(found.values())
 
 

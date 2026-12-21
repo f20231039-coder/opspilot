@@ -17,6 +17,7 @@ from opspilot.ingest.adapters.pydantic_docs.fetch import GitError, clone_tag, de
 from opspilot.ingest.adapters.pydantic_docs.migration import (
     changes_to_edges,
     extract_changes,
+    extract_setting_changes,
     symbol_pages,
 )
 from opspilot.ingest.adapters.pydantic_docs.pages import MAJOR_VERSION, load_redirects, page_edges
@@ -134,8 +135,21 @@ class PydanticDocsAdapter:
 
     # ---------- graph ----------
     def changes(self, ctx: FetchContext, docs: list[Document], parsed: dict[str, ParsedDoc]) -> list[ApiChange]:
-        guides = [d for d in docs if d.kind is DocKind.migration_guide and d.doc_id in parsed]
-        return [c for g in guides for c in extract_changes(parsed[g.doc_id], doc_id=g.doc_id, tenant=self.tenant)]
+        """API changes plus config/Field setting changes (the change index behind history notes)."""
+        api = self._api_changes(docs, parsed)
+        known = {(c.old_symbol, c.change) for c in api}
+        settings = [c for g in self._guides(docs, parsed)
+                    for c in extract_setting_changes(parsed[g.doc_id], doc_id=g.doc_id, tenant=self.tenant)
+                    if (c.old_symbol, c.change) not in known]
+        return [*api, *settings]
+
+    @staticmethod
+    def _guides(docs: list[Document], parsed: dict[str, ParsedDoc]) -> list[Document]:
+        return [d for d in docs if d.kind is DocKind.migration_guide and d.doc_id in parsed]
+
+    def _api_changes(self, docs: list[Document], parsed: dict[str, ParsedDoc]) -> list[ApiChange]:
+        return [c for g in self._guides(docs, parsed)
+                for c in extract_changes(parsed[g.doc_id], doc_id=g.doc_id, tenant=self.tenant)]
 
     def edges(self, ctx: FetchContext, docs: list[Document], parsed: dict[str, ParsedDoc]) -> list[RawEdge]:
         old_label = self.sources["versions"][0]["label"]  # the version the migration guide migrates from
@@ -145,7 +159,7 @@ class PydanticDocsAdapter:
             for name, ids in symbol_pages(docs, parsed, version=version["label"]).items():
                 all_pages[name] = sorted({*all_pages.get(name, []), *ids})
         return [*self._page_edges(ctx, docs),
-                *changes_to_edges(self.changes(ctx, docs, parsed), old_pages),
+                *changes_to_edges(self._api_changes(docs, parsed), old_pages),  # settings: notes only
                 *release_edges(self.releases(ctx), all_pages, docs=docs)]
 
     def _page_edges(self, ctx: FetchContext, docs: list[Document]) -> list[RawEdge]:
