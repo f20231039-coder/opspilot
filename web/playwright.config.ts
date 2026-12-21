@@ -8,7 +8,7 @@ export default defineConfig({
   use: { baseURL: "http://localhost:3100", trace: "retain-on-failure" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: "pnpm exec next dev -p 3100",
+    command: "node node_modules/next/dist/bin/next dev -p 3100", // no pnpm on PATH needed (corepack setups)
     url: "http://localhost:3100",
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,

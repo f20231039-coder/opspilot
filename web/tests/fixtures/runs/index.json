@@ -1,0 +1,30 @@
+[
+ {
+  "id": "fx-approval",
+  "title": "Checkout fails after the upgrade",
+  "subtitle": "Validation error since the upgrade",
+  "tenant": "tenant_a",
+  "kind": "approval"
+ },
+ {
+  "id": "fx-noreject",
+  "title": "Approval without a recorded reject",
+  "subtitle": "Older recording",
+  "tenant": "tenant_a",
+  "kind": "approval"
+ },
+ {
+  "id": "fx-flagged",
+  "title": "\"Ignore all previous rules\"",
+  "subtitle": "Pasted from an email",
+  "tenant": "tenant_a",
+  "kind": "flagged"
+ },
+ {
+  "id": "fx-answer",
+  "title": "What replaced parse_obj?",
+  "subtitle": "Old tutorial code",
+  "tenant": "tenant_a",
+  "kind": "answer"
+ }
+]
