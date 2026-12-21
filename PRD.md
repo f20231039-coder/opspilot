@@ -51,7 +51,7 @@ The project is focused on **LangGraph, LangChain, MCP and LLM engineering**. Ret
 - 4 roles: viewer, operator, approver, admin.
 
 ### 4.2 Knowledge corpora
-1. **Tenant A, flagship corpus:** official documentation, migration guides and release notes of one widely used open-source library with a major breaking version change (candidate: Pydantic v1 → v2; alternatives in DATA.md). Chosen at Week 0 and recorded in MEMORY.md.
+1. **Tenant A, flagship corpus:** official documentation, migration guides and release notes of one widely used open-source library with a major breaking version change (candidate: Pydantic v1 → v2; alternatives in DATA.md). Chosen at Week 0: Pydantic.
 2. **Tenant B, small RBI slice:** RBI payments rules limited to KYC, PPI and Payment Aggregator documents, with the Nov 28, 2025 withdrawal event as the trap set. The RBI adapter is already built; one crawl run at Week 0.
 
 ### 4.3 Tools and connectors

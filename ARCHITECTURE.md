@@ -203,7 +203,7 @@ tenants:
 ## 6. Repo layout
 ```
 opspilot/
-├── README.md  PRD.md  DATA.md  ARCHITECTURE.md  DESIGN.md  TASKS.md  MEMORY.md
+├── README.md  PRD.md  DATA.md  ARCHITECTURE.md  DESIGN.md
 ├── Makefile  docker-compose.yml  pyproject.toml  .env.example
 ├── configs/
 │   ├── sources.yaml            # corpora, entry URLs, version labels

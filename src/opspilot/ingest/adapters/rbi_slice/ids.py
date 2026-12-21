@@ -1,4 +1,4 @@
-"""RBI doc_id builders (MEMORY.md conventions)."""
+"""RBI doc_id builders (the project's doc_id naming conventions)."""
 
 import re
 

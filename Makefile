@@ -35,4 +35,4 @@ seed-db:  ## company databases: Olist (download by hand into data/tenant_a/raw/o
 	uv run python scripts/seed_db.py
 
 serve mcp-knowledge mcp-data eval-agents redteam:
-	@echo "make $@: not implemented yet (see TASKS.md)"; exit 1
+	@echo "make $@: no make target; see README \"Run it\""; exit 1

@@ -13,7 +13,7 @@ Never present synthetic data as real. Never use employer data of any kind.
 ## 1. Knowledge corpora (real, official)
 
 ### 1.1 Tenant A: open-source library docs + release notes (flagship)
-Pick **one** project at Week 0 and record the choice in MEMORY.md. Selection criteria:
+Pick **one** project at Week 0 (chosen: Pydantic). Selection criteria:
 1. Has a **major breaking version change** with an official migration guide (gives real trap questions).
 2. Docs and release notes are public and published in the project's repository or site under an open license.
 3. Permits automated download (check robots.txt and license; never bypass bot protection).
