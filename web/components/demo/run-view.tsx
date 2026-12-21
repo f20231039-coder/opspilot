@@ -35,6 +35,7 @@ export function RunView({ view, ticket, onDecide, canReject, busy = false }: {
             <Answer answer={view.answer ?? ""} citations={view.citations} notes={view.notes} usedData={usedData} />
           ) : null}
           {view.status === "running" ? <p className="text-[14px] text-win-muted">The agents are working…</p> : null}
+          {view.status !== "failed" && view.error ? <p role="alert" className="text-[14px] text-cream">{view.error}</p> : null}
           {view.status === "failed" ? <p role="alert" className="text-[14px] text-cream">The run failed: {view.error}</p> : null}
         </div>
       </div>

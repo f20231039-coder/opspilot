@@ -17,7 +17,7 @@ export function StepTracker({ steps, state }: { steps: Step[]; state: TrackerSta
         return (
           <li key={`${s.node}-${i}`} className="grid grid-cols-[28px_1fr] gap-x-3" data-state={flagged ? "flagged" : now ? "now" : "done"}>
             <span aria-hidden className={`mt-0.5 grid size-6 place-items-center rounded-full text-[12px] font-bold ${
-              flagged ? "bg-cream text-ink" : now ? "bg-sand text-ink animate-pulse" : "bg-cream text-ink"}`}>
+              flagged ? "bg-cream text-ink" : now ? "bg-sand text-ink motion-safe:animate-pulse" : "bg-cream text-ink"}`}>
               {flagged ? "!" : now ? "" : "✓"}
             </span>
             <div>

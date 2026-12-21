@@ -111,3 +111,17 @@ test("the page explains itself: proof numbers and how it works", async ({ page }
   await expect(page.getByRole("heading", { name: "Results" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Safety" })).toBeVisible();
 });
+
+for (const [name, fulfil] of [
+  ["missing", { status: 404, body: "Not Found" }],
+  ["empty", { status: 200, contentType: "application/json", body: "[]" }],
+] as const) {
+  test(`with the recorded runs ${name}, the demo says so plainly`, async ({ page }) => {
+    await page.route("**/api/health", (r) => r.abort());
+    await page.route("**/runs/index.json", (r) => r.fulfill(fulfil));
+    await page.goto("/");
+    await expect(page.getByText("Recorded runs are coming soon")).toBeVisible();
+    await expect(page.getByText(/404|Error:/)).toHaveCount(0);
+    await expect(page.getByText("Pick a ticket to start")).toHaveCount(0);
+  });
+}

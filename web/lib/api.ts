@@ -82,8 +82,10 @@ export function parseFrames(text: string): RunEvent[] {
 }
 
 /** Follow a run's events from `after`; the server closes the stream once the run pauses or ends. */
-export async function followRun(user: string, runId: string, after: number, onEvent: (e: RunEvent) => void): Promise<void> {
-  const res = await call(`/runs/${encodeURIComponent(runId)}/events?after=${after}`, user, { headers: { accept: "text/event-stream" } });
+export async function followRun(user: string, runId: string, after: number, onEvent: (e: RunEvent) => void,
+                                signal?: AbortSignal): Promise<void> {
+  const res = await call(`/runs/${encodeURIComponent(runId)}/events?after=${after}`, user,
+    { headers: { accept: "text/event-stream" }, signal });
   const reader = res.body?.getReader();
   if (!reader) return;
   const decoder = new TextDecoder();

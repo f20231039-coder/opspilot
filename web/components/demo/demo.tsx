@@ -21,6 +21,10 @@ function statusOf(view: View, run: RecordedRun): TicketStatus {
   return "working";
 }
 
+const noRuns = (apiUp: boolean) =>
+  apiUp ? "Recorded runs are coming soon. Your local API is running: switch on Run live to try a ticket."
+    : "Recorded runs are coming soon. Run OpsPilot locally to try tickets live.";
+
 export function HowTo({ step }: { step: 1 | 2 | 3 }) {
   const items = ["Pick a ticket", "Watch the agents work", "Approve or reject"];
   return (
@@ -54,11 +58,25 @@ export function Demo() {
   const [busy, setBusy] = useState(false);
   const [settings, setSettings] = useState<LiveSettings>({ userId: "orbit-operator", asOf: "", ticket: "" });
   const liveRun = useRef<{ runId: string; owner: string; key: string } | null>(null);
+  const liveStream = useRef<AbortController | null>(null); // the live run being followed; aborted when the user moves on
+
+  const stopLive = useCallback(() => {
+    liveStream.current?.abort();
+    liveStream.current = null;
+  }, []);
+  const newStream = useCallback(() => {
+    stopLive();
+    liveStream.current = new AbortController();
+    return liveStream.current.signal;
+  }, [stopLive]);
 
   useEffect(() => {
     loadIndex().then(setRuns).catch((e) => setLoadError(String(e)));
     health().then(setApiUp);
-    return () => playback.current?.cancel();
+    return () => {
+      playback.current?.cancel();
+      liveStream.current?.abort();
+    };
   }, []);
 
   const play = useCallback((events: RunEvent[], r: RecordedRun) => {
@@ -72,6 +90,7 @@ export function Demo() {
   }, []);
 
   const pick = useCallback(async (id: string) => {
+    stopLive();
     playback.current?.cancel();
     playback.current = null;
     setSelected(id);
@@ -91,7 +110,7 @@ export function Demo() {
       setView(viewRef.current);
       setStatuses((s) => ({ ...s, [id]: "failed" }));
     }
-  }, [play]);
+  }, [play, stopLive]);
 
   const decide = useCallback((d: "approve" | "reject") => {
     if (!run?.branches) return;
@@ -104,18 +123,21 @@ export function Demo() {
   }, [play, run]);
 
   const apply = useCallback((key: string, kind: string) => (e: RunEvent) => {
+    if (latest.current !== key) return; // a run the user has left
     viewRef.current = applyEvent(viewRef.current, e);
     setView(viewRef.current);
     setStatuses((s) => ({ ...s, [key]: statusOf(viewRef.current, { kind } as RecordedRun) }));
   }, []);
 
   const fail = useCallback((key: string, err: unknown) => {
+    if (latest.current !== key || (err instanceof DOMException && err.name === "AbortError")) return;
     viewRef.current = { ...viewRef.current, status: "failed", approval: null, error: String(err) };
     setView(viewRef.current);
     setStatuses((s) => ({ ...s, [key]: "failed" }));
   }, []);
 
   const runLive = useCallback(async (key: string, text: string, userId: string, asOf: string) => {
+    const signal = newStream();
     playback.current?.cancel();
     latest.current = key;
     setSelected(key);
@@ -128,13 +150,13 @@ export function Demo() {
     try {
       const runId = await startRun(userId, text, asOf.trim() || null);
       liveRun.current = { runId, owner: userId, key };
-      await followRun(userId, runId, 0, apply(key, "answer"));
+      await followRun(userId, runId, 0, apply(key, "answer"), signal);
     } catch (e) {
       fail(key, e);
     } finally {
       setBusy(false);
     }
-  }, [apply, fail]);
+  }, [apply, fail, newStream]);
 
   const pickLive = useCallback(async (id: string) => {
     try {
@@ -157,24 +179,30 @@ export function Demo() {
     try {
       await sendDecision(settings.userId, approval.proposal.id,
         d === "approve" ? { decision: "approve", args_hash: approval.argsHash } : { decision: "reject" });
-      viewRef.current = { ...viewRef.current, status: "running", approval: null };
-      setView(viewRef.current);
-      await followRun(lr.owner, lr.runId, viewRef.current.lastId, apply(lr.key, "answer"));
     } catch (e) {
-      viewRef.current = { ...viewRef.current, error: String(e) };
-      setView({ ...viewRef.current, status: viewRef.current.status });
+      // the run is still paused on the server: keep the card so the right person can decide
+      viewRef.current = { ...viewRef.current, error: `Your decision was not accepted: ${String(e)}` };
+      setView(viewRef.current);
+      setBusy(false);
+      return;
+    }
+    try {
+      viewRef.current = { ...viewRef.current, status: "running", approval: null, error: null };
+      setView(viewRef.current);
+      await followRun(lr.owner, lr.runId, viewRef.current.lastId, apply(lr.key, "answer"), newStream());
+    } catch (e) {
       fail(lr.key, e);
     } finally {
       setBusy(false);
     }
-  }, [apply, fail, settings.userId]);
+  }, [apply, fail, newStream, settings.userId]);
 
   const step: 1 | 2 | 3 = !selected ? 1 : view.status === "waiting" || view.status === "done" ? 3 : 2;
   const current = run && run.id === selected ? run : null;
   const liveOn = apiUp && live;
 
   return (
-    <div data-demo-ready={runs ? "" : undefined} className="space-y-5">
+    <div data-demo-ready={runs || loadError ? "" : undefined} className="space-y-5">
       <HowTo step={step} />
       {apiUp ? (
         <LiveControls live={live} onLive={setLive} settings={settings} onChange={setSettings} busy={busy}
@@ -185,8 +213,8 @@ export function Demo() {
           <span>Orbit Labs · Kestrel Pay · ops inbox</span><span>{liveOn ? "Live: running on your local API" : "Replaying real recorded runs"}</span>
         </div>
         <div className="grid md:grid-cols-[minmax(0,300px)_minmax(0,1fr)]">
-          {runs ? <Inbox runs={runs} selected={selected} statuses={statuses} onPick={liveOn ? pickLive : pick} />
-            : <p className="p-4 text-[14px] text-win-muted">{loadError ? `Could not load the recorded runs: ${loadError}` : "Loading…"}</p>}
+          {runs?.length ? <Inbox runs={runs} selected={selected} statuses={statuses} onPick={liveOn ? pickLive : pick} />
+            : <p className="p-4 text-[14px] text-win-muted">{runs || loadError ? noRuns(apiUp) : "Loading…"}</p>}
           <div className="min-h-[420px] p-4 md:p-5">
             {liveOn && selected && !current ? (
               <RunView view={view} ticket={ticketText} onDecide={decideLive} canReject busy={busy} />
@@ -195,7 +223,7 @@ export function Demo() {
                 canReject={Boolean(current.branches?.reject)} />
             ) : selected ? (
               <p className="text-[14px] text-win-muted">{view.status === "failed" ? view.error : "Loading the run…"}</p>
-            ) : (
+            ) : !runs?.length && !liveOn ? null : (
               <div className="grid h-full min-h-[380px] place-items-center text-center">
                 <div>
                   <div aria-hidden className="text-[30px]">←</div>
