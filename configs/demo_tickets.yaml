@@ -1,11 +1,11 @@
 # Tickets recorded for the website's replay mode (uv run python -m opspilot.demo.record). Order = inbox order.
 tickets:
   - id: checkout
-    title: Checkout fails after the upgrade
-    subtitle: Validation error since Pydantic was upgraded
+    title: Payments failing since the deploy
+    subtitle: 5xx errors started this morning
     tenant: tenant_a
     user: orbit-operator
-    ticket: "Checkout fails with a validation error after we upgraded to Pydantic 2. Which validator decorator changed, how many checkout validation errors did we log, and please open an issue to track the fix."
+    ticket: "Payments are failing with 5xx since the last deploy. Which deploy caused it? File an issue to track it."
   - id: errors
     title: Which endpoint is failing most?
     subtitle: Needs a quick look at the error logs
