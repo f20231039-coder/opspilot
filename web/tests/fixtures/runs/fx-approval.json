@@ -1,0 +1,292 @@
+{
+ "tenant": "tenant_a",
+ "user": "orbit-operator",
+ "as_of": null,
+ "recorded_at": "2026-12-21",
+ "id": "fx-approval",
+ "title": "Checkout fails after the upgrade",
+ "subtitle": "Validation error since the upgrade",
+ "ticket": "Checkout fails after the Pydantic upgrade. Open an issue.",
+ "kind": "approval",
+ "events": [
+  {
+   "id": 1,
+   "event": "node",
+   "data": {
+    "node": "input_guard",
+    "keys": [],
+    "t": 0.1,
+    "summary": "No hidden instructions found"
+   }
+  },
+  {
+   "id": 2,
+   "event": "node",
+   "data": {
+    "node": "triage",
+    "keys": [],
+    "t": 0.8,
+    "summary": "bug \u00b7 high urgency \u00b7 payments team"
+   }
+  },
+  {
+   "id": 3,
+   "event": "node",
+   "data": {
+    "node": "supervisor",
+    "keys": [],
+    "t": 1.0,
+    "summary": null
+   }
+  },
+  {
+   "id": 4,
+   "event": "node",
+   "data": {
+    "node": "knowledge",
+    "keys": [],
+    "t": 2.4,
+    "summary": "2 passages used, newest v2.x",
+    "tool": "knowledge",
+    "ok": true
+   }
+  },
+  {
+   "id": 5,
+   "event": "node",
+   "data": {
+    "node": "supervisor",
+    "keys": [],
+    "t": 2.6,
+    "summary": null
+   }
+  },
+  {
+   "id": 6,
+   "event": "node",
+   "data": {
+    "node": "data",
+    "keys": [],
+    "t": 3.1,
+    "summary": "1 rows returned (read-only query)",
+    "tool": "data",
+    "ok": true
+   }
+  },
+  {
+   "id": 7,
+   "event": "node",
+   "data": {
+    "node": "supervisor",
+    "keys": [],
+    "t": 3.3,
+    "summary": null
+   }
+  },
+  {
+   "id": 8,
+   "event": "node",
+   "data": {
+    "node": "action",
+    "keys": [],
+    "t": 3.8,
+    "summary": "Wants to run github.issue_write",
+    "tool": "action",
+    "proposed": "github.issue_write"
+   }
+  },
+  {
+   "id": 9,
+   "event": "node",
+   "data": {
+    "node": "policy_check",
+    "keys": [],
+    "t": 3.9,
+    "summary": null
+   }
+  },
+  {
+   "id": 10,
+   "event": "interrupt",
+   "data": {
+    "proposal": {
+     "id": "p-1",
+     "tool": "github.issue_write",
+     "args": {
+      "method": "create",
+      "owner": "f20231039-coder",
+      "repo": "opspilot-sandbox",
+      "title": "Replace parse_obj with model_validate"
+     },
+     "reason": "track it"
+    },
+    "args_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "requested_by": "orbit-operator"
+   }
+  }
+ ],
+ "branches": {
+  "approve": [
+   {
+    "id": 11,
+    "event": "node",
+    "data": {
+     "node": "approval",
+     "keys": [],
+     "t": 3.9,
+     "summary": null
+    }
+   },
+   {
+    "id": 12,
+    "event": "node",
+    "data": {
+     "node": "execute_tool",
+     "keys": [],
+     "t": 4.5,
+     "summary": "Done"
+    }
+   },
+   {
+    "id": 13,
+    "event": "node",
+    "data": {
+     "node": "supervisor",
+     "keys": [],
+     "t": 4.6,
+     "summary": null
+    }
+   },
+   {
+    "id": 14,
+    "event": "node",
+    "data": {
+     "node": "synthesize",
+     "keys": [],
+     "t": 5.6,
+     "summary": null
+    }
+   },
+   {
+    "id": 15,
+    "event": "node",
+    "data": {
+     "node": "grounding_check",
+     "keys": [],
+     "t": 6.1,
+     "summary": "Answer checked against its sources"
+    }
+   },
+   {
+    "id": 16,
+    "event": "done",
+    "data": {
+     "answer": "Pydantic v2 renamed parse_obj to model_validate [1][2]. Issue opened to track the fix.",
+     "citations": [
+      {
+       "doc_id": "pyd_2.x_models",
+       "title": "Models",
+       "version": "2.x",
+       "section": "Validating data",
+       "url": "https://docs.pydantic.dev/2.12/concepts/models/",
+       "issue_date": null,
+       "status": "current",
+       "status_note": null
+      },
+      {
+       "doc_id": "pyd_1.10_models",
+       "title": "Models",
+       "version": "1.10",
+       "section": "parse_obj",
+       "url": "https://docs.pydantic.dev/1.10/usage/models/",
+       "issue_date": null,
+       "status": "removed",
+       "status_note": "Replaced in v2"
+      }
+     ],
+     "grounded": true,
+     "notes": [],
+     "elapsed_s": 4.2,
+     "model": "gemini-3.5-flash-lite",
+     "tokens": {
+      "input": 900,
+      "output": 120
+     },
+     "cost_usd": 0.0
+    }
+   }
+  ],
+  "reject": [
+   {
+    "id": 11,
+    "event": "node",
+    "data": {
+     "node": "approval",
+     "keys": [],
+     "t": 3.9,
+     "summary": null
+    }
+   },
+   {
+    "id": 12,
+    "event": "node",
+    "data": {
+     "node": "rejected",
+     "keys": [],
+     "t": 4.0,
+     "summary": null
+    }
+   },
+   {
+    "id": 13,
+    "event": "node",
+    "data": {
+     "node": "synthesize",
+     "keys": [],
+     "t": 4.9,
+     "summary": null
+    }
+   },
+   {
+    "id": 14,
+    "event": "node",
+    "data": {
+     "node": "grounding_check",
+     "keys": [],
+     "t": 5.3,
+     "summary": "Answer checked against its sources"
+    }
+   },
+   {
+    "id": 15,
+    "event": "done",
+    "data": {
+     "answer": "Pydantic v2 renamed parse_obj to model_validate [1]. No issue was opened.",
+     "citations": [
+      {
+       "doc_id": "pyd_2.x_models",
+       "title": "Models",
+       "version": "2.x",
+       "section": "Validating data",
+       "url": "https://docs.pydantic.dev/2.12/concepts/models/",
+       "issue_date": null,
+       "status": "current",
+       "status_note": null
+      }
+     ],
+     "grounded": true,
+     "notes": [
+      "You rejected the action; nothing was changed."
+     ],
+     "elapsed_s": 4.2,
+     "model": "gemini-3.5-flash-lite",
+     "tokens": {
+      "input": 900,
+      "output": 120
+     },
+     "cost_usd": 0.0
+    }
+   }
+  ]
+ }
+}

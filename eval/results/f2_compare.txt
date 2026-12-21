@@ -1,0 +1,7 @@
+strict accuracy  A 65.0%  B 66.0%
+outdated rate    A 0.0%  B 0.0%
+latency p50      A 2.17s  B 1.07s
+strict  delta +0.010  95% CI [+0.000, +0.030]  over 100 items
+hit5    delta +0.000  95% CI [+0.000, +0.000]  over 100 items
+mrr     delta +0.000  95% CI [+0.000, +0.000]  over 100 items
+items gained 1 {'trap': 1} | lost 0 {}

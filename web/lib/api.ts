@@ -26,10 +26,16 @@ export type Citation = {
   issue_date: string | null; status: DocStatus; status_note: string | null;
 };
 export type Proposal = { id: string; tool: string; args: Record<string, unknown>; reason?: string; evidence_refs?: string[] };
+export type NodeData = { node: string; tool?: string; ok?: boolean; proposed?: string; t?: number; summary?: string | null };
+export type DoneData = {
+  answer: string; citations: Citation[]; grounded?: boolean | null; notes: string[]; abstain_reason?: string | null;
+  // run details (added 2026-12; older recordings lack them)
+  elapsed_s?: number; model?: string; tokens?: { input: number; output: number }; cost_usd?: number;
+};
 export type RunEvent =
-  | { id: number; event: "node"; data: { node: string; tool?: string; ok?: boolean; proposed?: string } }
+  | { id: number; event: "node"; data: NodeData }
   | { id: number; event: "interrupt"; data: { proposal: Proposal; args_hash: string; requested_by?: string } }
-  | { id: number; event: "done"; data: { answer: string; citations: Citation[]; grounded?: boolean | null; notes: string[] } }
+  | { id: number; event: "done"; data: DoneData }
   | { id: number; event: "error"; data: { message: string } };
 
 export type Decision =
@@ -76,8 +82,10 @@ export function parseFrames(text: string): RunEvent[] {
 }
 
 /** Follow a run's events from `after`; the server closes the stream once the run pauses or ends. */
-export async function followRun(user: string, runId: string, after: number, onEvent: (e: RunEvent) => void): Promise<void> {
-  const res = await call(`/runs/${encodeURIComponent(runId)}/events?after=${after}`, user, { headers: { accept: "text/event-stream" } });
+export async function followRun(user: string, runId: string, after: number, onEvent: (e: RunEvent) => void,
+                                signal?: AbortSignal): Promise<void> {
+  const res = await call(`/runs/${encodeURIComponent(runId)}/events?after=${after}`, user,
+    { headers: { accept: "text/event-stream" }, signal });
   const reader = res.body?.getReader();
   if (!reader) return;
   const decoder = new TextDecoder();
@@ -93,4 +101,18 @@ export async function followRun(user: string, runId: string, after: number, onEv
     if (done) break;
   }
   parseFrames(buffer).forEach(onEvent);
+}
+
+/** True when the local API answers within `timeoutMs`; the hosted site has no API, so this is false there. */
+export async function health(timeoutMs = 1500): Promise<boolean> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), timeoutMs);
+  try {
+    const res = await fetch("/api/health", { signal: abort.signal });
+    return res.ok && ((await res.json()) as { ok?: boolean }).ok === true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
 }

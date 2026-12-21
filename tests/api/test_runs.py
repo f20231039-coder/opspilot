@@ -38,6 +38,18 @@ def test_run_streams_node_events_then_the_approval_interrupt(tmp_path):
     tools = [e["data"]["tool"] for e in events if e["event"] == "node" and e["data"].get("tool")]
     assert {"knowledge", "data", "action"} <= set(tools)
     assert [int(e["id"]) for e in events] == list(range(1, len(events) + 1))
+    times = [e["data"]["t"] for e in events if e["event"] == "node"]
+    assert all(isinstance(t, float) for t in times) and times == sorted(times)
+    guard = next(e for e in events if e["event"] == "node" and e["data"]["node"] == "input_guard")
+    assert guard["data"]["summary"] == "No hidden instructions found"
+
+
+def test_health_needs_no_user(tmp_path):
+    async def go():
+        async with api(tmp_path) as (client, _, _):
+            r = await client.get("/health")
+            return r.status_code, r.json()
+    assert asyncio.run(go()) == (200, {"ok": True})
 
 
 def test_events_resume_after_a_given_id(tmp_path):

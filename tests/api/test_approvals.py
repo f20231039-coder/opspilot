@@ -1,4 +1,5 @@
 import asyncio
+import time
 
 from agent_world import ISSUE, TICKET
 from api_world import api, as_user, sse_events
@@ -54,6 +55,9 @@ def test_approval_resumes_the_run_to_an_answer(tmp_path):
     r, rest, queue, audit = asyncio.run(go())
     assert r.status_code == 202
     assert rest[-1]["event"] == "done" and "2.9.0" in rest[-1]["data"]["answer"] and rest[-1]["data"]["grounded"]
+    done = rest[-1]["data"]
+    assert done["elapsed_s"] >= 0 and isinstance(done["model"], str) and done["cost_usd"] >= 0
+    assert set(done["tokens"]) == {"input", "output"}
     assert "execute_tool" in [e["data"]["node"] for e in rest if e["event"] == "node"]
     assert queue == []
     [event] = audit
@@ -102,3 +106,23 @@ def test_an_approval_must_carry_the_hash_shown_and_a_stale_hash_executes_nothing
     assert bare == 422 and stale == 202 and rest[-1]["event"] == "done"
     [event] = audit
     assert event.outcome == "aborted"
+
+
+def test_time_spent_waiting_for_the_approver_is_not_run_time(tmp_path, monkeypatch):
+    from opspilot.api import runs
+
+    clock = [time.monotonic()]  # RunRecord.started reads the real clock
+    monkeypatch.setattr(runs.time, "monotonic", lambda: clock[0])
+
+    async def go():
+        async with api(tmp_path) as (client, _, _):
+            run_id, events = await paused_run(client)
+            clock[0] += 3600  # the approver takes an hour to decide
+            pid = events[-1]["data"]["proposal"]["id"]
+            await client.post(f"/approvals/{pid}", json=approve(events), headers=as_user("orbit-approver"))
+            return sse_events((await client.get(f"/runs/{run_id}/events?after={events[-1]['id']}",
+                                                headers=as_user("orbit-operator"))).text)
+
+    rest = asyncio.run(go())
+    assert rest[-1]["data"]["elapsed_s"] < 60
+    assert all(e["data"]["t"] < 60 for e in rest if e["event"] == "node")

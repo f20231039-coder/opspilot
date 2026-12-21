@@ -1,0 +1,28 @@
+{
+ "system": "full",
+ "baseline": "naive",
+ "items": 40,
+ "judge_accuracy": 0.9625,
+ "pairwise": {
+  "full": 17,
+  "naive": 11,
+  "tie": 0,
+  "inconsistent": 12
+ },
+ "position": {
+  "pairs": 40,
+  "flips": 12
+ },
+ "length": {
+  "items": 10,
+  "higher_when_padded": 0
+ },
+ "claims": {
+  "items": 20,
+  "precision": 0.4807,
+  "recall": 0.7401,
+  "faithfulness": 0.5525
+ },
+ "agreement": null,
+ "ppi": null
+}

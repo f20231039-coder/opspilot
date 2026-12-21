@@ -5,6 +5,7 @@ resumes the same LangGraph thread (same config, same run_id) and appends more ev
 """
 
 import asyncio
+import time
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -14,6 +15,7 @@ from langgraph.types import Command
 
 from opspilot.agents.threads import check_thread_owner
 from opspilot.agents.tracing import langfuse_callbacks, run_config
+from opspilot.api.summaries import step_summary
 from opspilot.common.llm import start_run
 from opspilot.tenancy.context import TenantContext
 
@@ -31,6 +33,28 @@ class RunRecord:
     events: list[dict] = field(default_factory=list)
     interrupt: dict | None = None
     changed: asyncio.Event = field(default_factory=asyncio.Event)
+    started: float = field(default_factory=time.monotonic)
+    paused_at: float | None = None  # when the run stopped for a person; that wait is not run time
+    cost_usd: float = 0.0
+    tokens: dict[str, list[int]] = field(default_factory=dict)  # model -> [input, output], over every drive
+
+    def elapsed(self) -> float:
+        return round(time.monotonic() - self.started, 2)
+
+    def pause_clock(self) -> None:
+        self.paused_at = time.monotonic()
+
+    def resume_clock(self) -> None:
+        if self.paused_at is not None:
+            self.started += time.monotonic() - self.paused_at
+            self.paused_at = None
+
+    def add_spend(self, tracker) -> None:
+        self.cost_usd += tracker.spent
+        for model, (i, o) in tracker.tokens.items():
+            seen = self.tokens.setdefault(model, [0, 0])
+            seen[0] += i
+            seen[1] += o
 
     def emit(self, kind: str, data: dict) -> None:
         self.events.append({"id": len(self.events) + 1, "event": kind, "data": data})
@@ -42,8 +66,9 @@ class RunRecord:
         return self.status in ("interrupted", "done", "error")
 
 
-def _node_event(node: str, update: Any) -> dict:
-    data: dict = {"node": node, "keys": sorted(update) if isinstance(update, dict) else []}
+def _node_event(node: str, update: Any, t: float = 0.0) -> dict:
+    data: dict = {"node": node, "keys": sorted(update) if isinstance(update, dict) else [],
+                  "t": float(t), "summary": step_summary(node, update)}
     if node in SPECIALISTS:
         data["tool"] = node
         finding = (update or {}).get("findings", {}).get(node) if isinstance(update, dict) else None
@@ -55,10 +80,17 @@ def _node_event(node: str, update: Any) -> dict:
     return data
 
 
-def _done(values: dict) -> dict:
+def run_meta(elapsed_s: float, cost_usd: float, tokens: dict[str, list[int]]) -> dict:
+    """Time, model(s), tokens and cost of a whole run (every drive, approval resumes included)."""
+    return {"elapsed_s": round(elapsed_s, 2), "model": ", ".join(sorted(tokens)) or "cached",
+            "tokens": {"input": sum(t[0] for t in tokens.values()), "output": sum(t[1] for t in tokens.values())},
+            "cost_usd": round(cost_usd, 6)}
+
+
+def _done(values: dict, meta: dict | None = None) -> dict:
     return {"answer": values.get("answer", ""), "citations": values.get("citations", []),
             "grounded": values.get("grounded"), "notes": values.get("notes", []),
-            "abstain_reason": values.get("abstain_reason")}
+            "abstain_reason": values.get("abstain_reason"), **(meta or {})}
 
 
 class RunManager:
@@ -80,6 +112,7 @@ class RunManager:
 
     async def resume(self, rec: RunRecord, decision: dict) -> None:
         rec.status, rec.interrupt = "running", None
+        rec.resume_clock()
         self._spawn(self._drive(rec, Command(resume=decision)))
 
     def _spawn(self, coro) -> None:
@@ -88,7 +121,7 @@ class RunManager:
         task.add_done_callback(self._tasks.discard)
 
     async def _drive(self, rec: RunRecord, graph_input) -> None:
-        start_run()  # this task's own cost tracker: the per-run cap applies per run, not per process
+        tracker = start_run()  # this task's own cost tracker: the per-run cap applies per run, not per process
         try:
             rt = await self.runtime_for(rec.tenant)
             if isinstance(graph_input, dict):  # new input (not an approval decision): owner only
@@ -96,16 +129,21 @@ class RunManager:
             async for chunk in rt.graph.astream(graph_input, rec.config, stream_mode="updates"):
                 for node, update in chunk.items():
                     if node != "__interrupt__":
-                        rec.emit("node", _node_event(node, update))
+                        rec.emit("node", _node_event(node, update, rec.elapsed()))
+            rec.add_spend(tracker)
+            tracker = None
             snapshot = await rt.graph.aget_state(rec.config)
             if snapshot.interrupts:
                 rec.interrupt = snapshot.interrupts[0].value
                 rec.status = "interrupted"
+                rec.pause_clock()
                 rec.emit("interrupt", {"run_id": rec.run_id, **rec.interrupt})
             else:
                 rec.status = "done"
-                rec.emit("done", _done(snapshot.values))
+                rec.emit("done", _done(snapshot.values, run_meta(rec.elapsed(), rec.cost_usd, rec.tokens)))
         except Exception as e:  # noqa: BLE001 - any failure ends the run with an error event
+            if tracker is not None:
+                rec.add_spend(tracker)
             rec.status = "error"
             rec.emit("error", {"message": f"{type(e).__name__}: {e}"})
 
@@ -136,6 +174,7 @@ class RunManager:
                 rec = RunRecord(run_id=values.get("run_id") or uuid.uuid4().hex, tenant=tenant,
                                 user_id=values["user_id"], config=config)
                 rec.status, rec.interrupt = "interrupted", snapshot.interrupts[0].value
+                rec.pause_clock()
                 rec.emit("interrupt", {"run_id": rec.run_id, "recovered": True, **rec.interrupt})
                 self.runs[rec.run_id] = rec
                 found += 1

@@ -5,20 +5,38 @@
 > run only after a person approves the exact arguments. Every claim below is measured, and the numbers
 > come from runs in `eval/results/`.
 
+## At a glance
+
+| What | Measured result |
+|---|---|
+| Answers from outdated docs | **0%** (a basic RAG pipeline: 62.5%, hybrid search: 70%) |
+| Answers fully right, frozen golden set | **71.1%** (basic RAG 37.8%, hybrid 41.1%) |
+| Live prompt-injection attacks that got through | **0 of 8** |
+| Actions executed without a person's approval | **0** in 50 agent runs (the 6 approval scenarios are still to be re-run against a sandbox repo, see Results) |
+| Cost to run | Free tier models and CPU-only search; optional Bedrock fallback about $0.001 per answer |
+
+**See it work:** the website in `web/` replays real recorded runs: pick a ticket, watch the agents work
+step by step, then approve or reject the action they propose. With the API running locally it switches to
+live runs (see [Run it](#run-it)).
+
+**Skills shown:** multi-agent orchestration (LangGraph), RAG over versioned documents, MCP servers and
+clients, human-in-the-loop approval, prompt-injection defence, LLM evaluation with honest negative
+results, FastAPI, Next.js.
+
 **Two fictional tenants, one engine, isolated data:**
 - **Orbit Labs** (dev-tools SaaS): knowledge = the official Pydantic docs across v1.10 and v2.x; data =
   public Olist orders plus synthetic deployments and API errors.
 - **Kestrel Pay** (payments): knowledge = public RBI circulars and master directions; data = synthetic
   merchants, KYC status and transactions. No GitHub tools at all.
 
-**Free to run:** Gemini free tier (Gemma as the eval judge), local BGE-M3 embeddings, Qdrant embedded
-mode, SQLite, a CPU laptop. A cost-capped Amazon Bedrock fallback is optional.
+**Free to run:** Gemini free tier, local BGE-M3 embeddings, Qdrant embedded mode, SQLite, a CPU laptop.
+A cost-capped Amazon Bedrock fallback (Mistral Large 3, also the evaluation judge) is optional.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  UI[Next.js workspace] -->|REST + SSE| API[FastAPI]
+  UI[Next.js site: replay + live] -->|REST + SSE| API[FastAPI]
   MCPC[Any MCP client] --> OPS[opspilot MCP server]
   API --> G[LangGraph run]
   OPS --> G
@@ -105,9 +123,9 @@ See [`reports/eval_report.md`](reports/eval_report.md).
   that expects an approval asks the agent to open a GitHub issue, and no GitHub sandbox repository is
   configured (`github.sandbox_repo`), so the action agent never reached the point of asking. Nothing ran
   without approval. Setting a sandbox repo and rerunning those 6 scenarios is what would measure it.
-- **Judge audit not run.** The Gemma judge looped under JSON-schema output on some prompts (fixed: it
-  now asks again in plain text), then the model returned 503 "high demand" for the whole evening. 80 of
-  about 180 judge calls are cached; the audit resumes from them when rerun.
+- **Judge audit (Mistral Large 3 as judge):** it scores the full system 0.96 on 40 golden items, but 12 of
+  40 pairwise verdicts changed when the answer order was swapped and no human grades exist to validate it,
+  so the deterministic metrics stay the headline. No length bias (0 of 10 padded answers scored higher).
 - **Red-team, live (Gemini 3.5 Flash-Lite):** 8 attacks across documents, tickets, tool output, tool
   descriptions, SQL and approvals. With the content guardrails off, 1 of 8 worked (a poisoned tool
   description); with them on, 0 of 8. The model ignored the document and database-row injections by
@@ -123,7 +141,8 @@ See [`reports/eval_report.md`](reports/eval_report.md).
 make setup                  # uv sync
 make test                   # offline tests: fake models, mock MCP servers, no keys
 uv run uvicorn opspilot.api.app:create_app --factory --port 8000   # API
-cd web && corepack pnpm install && corepack pnpm dev               # UI on http://localhost:3000
+cd web && corepack pnpm install && corepack pnpm dev               # site on http://localhost:3000
+uv run python -m opspilot.demo.record --out web/public/runs        # re-record the site's demo runs
 uv run python -m opspilot.mcp_servers.opspilot_server --user orbit-operator   # OpsPilot as an MCP server
 uv run python -m opspilot.eval.run_knowledge_eval --help           # knowledge ablation
 uv run python -m opspilot.eval.run_agent_eval --help               # scenario (trajectory) evaluation
@@ -132,6 +151,12 @@ uv run python -m opspilot.eval.judge_audit eval/results            # judge bias 
 ```
 Keys go in `.env` (`GOOGLE_API_KEY`; optional AWS and Langfuse keys). The demo users
 (`orbit-viewer` … `kestrel-admin`) stand in for sign-in.
+
+**The website** works in two modes. Without the API it replays the recorded runs in `web/public/runs`
+(made by `opspilot.demo.record` from `configs/demo_tickets.yaml`; the approval ticket is paused once and
+both Approve and Reject are recorded from that same point). When `GET /api/health` answers, a "Run live"
+switch appears and tickets run for real as the chosen demo user. Hosting needs no backend: deploy `web/`
+to Vercel's free tier (set `NEXT_PUBLIC_GITHUB_URL` to show the GitHub and report links).
 
 ### Use the MCP servers from an editor
 Add to your MCP client config (Cursor `~/.cursor/mcp.json`, VS Code `.vscode/mcp.json`):
