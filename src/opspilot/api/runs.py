@@ -34,11 +34,20 @@ class RunRecord:
     interrupt: dict | None = None
     changed: asyncio.Event = field(default_factory=asyncio.Event)
     started: float = field(default_factory=time.monotonic)
+    paused_at: float | None = None  # when the run stopped for a person; that wait is not run time
     cost_usd: float = 0.0
     tokens: dict[str, list[int]] = field(default_factory=dict)  # model -> [input, output], over every drive
 
     def elapsed(self) -> float:
         return round(time.monotonic() - self.started, 2)
+
+    def pause_clock(self) -> None:
+        self.paused_at = time.monotonic()
+
+    def resume_clock(self) -> None:
+        if self.paused_at is not None:
+            self.started += time.monotonic() - self.paused_at
+            self.paused_at = None
 
     def add_spend(self, tracker) -> None:
         self.cost_usd += tracker.spent
@@ -103,6 +112,7 @@ class RunManager:
 
     async def resume(self, rec: RunRecord, decision: dict) -> None:
         rec.status, rec.interrupt = "running", None
+        rec.resume_clock()
         self._spawn(self._drive(rec, Command(resume=decision)))
 
     def _spawn(self, coro) -> None:
@@ -126,6 +136,7 @@ class RunManager:
             if snapshot.interrupts:
                 rec.interrupt = snapshot.interrupts[0].value
                 rec.status = "interrupted"
+                rec.pause_clock()
                 rec.emit("interrupt", {"run_id": rec.run_id, **rec.interrupt})
             else:
                 rec.status = "done"
@@ -163,6 +174,7 @@ class RunManager:
                 rec = RunRecord(run_id=values.get("run_id") or uuid.uuid4().hex, tenant=tenant,
                                 user_id=values["user_id"], config=config)
                 rec.status, rec.interrupt = "interrupted", snapshot.interrupts[0].value
+                rec.pause_clock()
                 rec.emit("interrupt", {"run_id": rec.run_id, "recovered": True, **rec.interrupt})
                 self.runs[rec.run_id] = rec
                 found += 1
