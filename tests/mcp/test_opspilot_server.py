@@ -9,7 +9,7 @@ from opspilot.agents.subgraphs.knowledge import Analysis, Grade, KnowledgeDeps
 from opspilot.api.runs import RunManager, RunRecord
 from opspilot.common.config import Settings
 from opspilot.common.contracts import Chunk
-from opspilot.knowledge.answer import _Draft
+from opspilot.knowledge.answer import _CoveredDraft
 from opspilot.knowledge.retriever import SearchResult
 from opspilot.knowledge.version_graph.calendar import VersionCalendar
 from opspilot.knowledge.version_graph.changes import ChangeIndex
@@ -35,7 +35,7 @@ class Model:
             def invoke(self, messages):
                 return {"Triage": Triage(intent="knowledge", severity="sev3", owner_team="platform", plan=["look up"]),
                         "Analysis": Analysis(query="validators"), "Grade": Grade(grade="sufficient"),
-                        "_Draft": _Draft(answer="Use it [E1].", cited=["E1"], abstain=False)}[schema.__name__]
+                        "_CoveredDraft": _CoveredDraft(answer="Use it [E1].", cited=["E1"], coverage="full")}[schema.__name__]
         return Bound()
 
 

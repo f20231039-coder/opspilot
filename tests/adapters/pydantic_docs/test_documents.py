@@ -80,7 +80,16 @@ def test_adapter_changes_and_edges_from_the_migration_guide(tmp_path):
     edges = {(e.target_doc, e.type) for e in adapter.edges(ctx, docs, parsed)}
     assert ("pyd_1.10_usage_validators", "renamed_to") in edges
     assert ("pyd_1.10_usage_models", "renamed_to") in edges  # `.dict()` is mentioned there
-    assert ("orm_mode", "from_attributes", "renamed") in changes  # config settings: history notes only
+    assert not any(c[0] == "orm_mode" for c in changes)  # config settings: off unless setting_changes is on
+
+
+def test_setting_changes_join_the_change_index_only_when_switched_on(tmp_path):
+    adapter, ctx = fetched(tmp_path)
+    adapter.sources = {**adapter.sources, "setting_changes": True}
+    pairs = list(adapter.documents(ctx))
+    docs, parsed = [d for d, _ in pairs], {d.doc_id: p for d, p in pairs}
+    changes = {(c.old_symbol, c.new_symbol, c.change) for c in adapter.changes(ctx, docs, parsed)}
+    assert ("orm_mode", "from_attributes", "renamed") in changes  # history notes only, never page edges
     assert not any("orm_mode" in e.evidence_text for e in adapter.edges(ctx, docs, parsed))
 
 

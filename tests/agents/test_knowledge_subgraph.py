@@ -12,7 +12,7 @@ from opspilot.agents.subgraphs.knowledge import (
 )
 from opspilot.common.config import Settings
 from opspilot.common.contracts import Chunk
-from opspilot.knowledge.answer import _Draft
+from opspilot.knowledge.answer import _CoveredDraft
 from opspilot.knowledge.retriever import SearchResult
 from opspilot.knowledge.version_graph.calendar import VersionCalendar
 from opspilot.knowledge.version_graph.changes import ChangeIndex
@@ -70,7 +70,7 @@ def analysis(as_of_raw=None, query="field validator"):
 
 def test_sufficient_path_answers_with_citations_from_the_strong_model():
     small = ScriptedModel(Analysis=[analysis()], Grade=[Grade(grade="sufficient")])
-    strong = ScriptedModel(_Draft=[_Draft(answer="Use @field_validator [E1].", cited=["E1"], abstain=False)])
+    strong = ScriptedModel(_CoveredDraft=[_CoveredDraft(answer="Use @field_validator [E1].", cited=["E1"], coverage="full")])
     out = build_knowledge_graph(deps([hit()], small, strong)).invoke(
         {"question": "How do I validate a field?", "tenant": "tenant_a"})
     assert out["answer"].abstained is False and out["answer"].citations[0].doc_id == "kb_validators"
@@ -103,7 +103,7 @@ def test_bad_as_of_abstains_with_the_as_of_error_and_never_retrieves():
 
 def test_as_of_from_the_question_is_resolved_and_passed_to_retrieval():
     small = ScriptedModel(Analysis=[analysis(as_of_raw="2.0")], Grade=[Grade(grade="sufficient")])
-    strong = ScriptedModel(_Draft=[_Draft(answer="x [E1]", cited=["E1"], abstain=False)])
+    strong = ScriptedModel(_CoveredDraft=[_CoveredDraft(answer="x [E1]", cited=["E1"], coverage="full")])
     d = deps([hit()], small, strong)
     out = build_knowledge_graph(d).invoke({"question": "In 2.0, how do validators work?", "tenant": "tenant_a"})
     assert out["as_of"] == date(2023, 6, 30) and d.retriever.queries[0][1] == date(2023, 6, 30)
@@ -118,7 +118,7 @@ def test_as_of_before_the_first_document_abstains():
 
 def test_history_questions_retrieve_superseded_versions_too():
     small = ScriptedModel(Analysis=[analysis()], Grade=[Grade(grade="sufficient")])
-    strong = ScriptedModel(_Draft=[_Draft(answer="x [E1]", cited=["E1"], abstain=False)])
+    strong = ScriptedModel(_CoveredDraft=[_CoveredDraft(answer="x [E1]", cited=["E1"], coverage="full")])
     d = deps([hit()], small, strong)
     build_knowledge_graph(d).invoke({"question": "How did validators change between v1 and v2?", "tenant": "tenant_a"})
     assert d.retriever.queries[0][2] is True
@@ -141,7 +141,7 @@ def test_filter_values_the_tenant_does_not_have_are_dropped():
     made_up = Analysis(query="field validator", filters=AnalysisFilters(
         kinds=["documentation", "doc_page"], topics=["nonexistent", "x"], versions=["2.x", "3.0"]))
     small = ScriptedModel(Analysis=[made_up], Grade=[Grade(grade="sufficient")])
-    strong = ScriptedModel(_Draft=[_Draft(answer="x [E1]", cited=["E1"], abstain=False)])
+    strong = ScriptedModel(_CoveredDraft=[_CoveredDraft(answer="x [E1]", cited=["E1"], coverage="full")])
     d = deps([hit()], small, strong)
     build_knowledge_graph(d).invoke({"question": "How do validators work?", "tenant": "tenant_a"})
     f = d.retriever.filters[0]
@@ -153,7 +153,7 @@ def test_only_unknown_filter_values_means_no_filter():
 
     made_up = Analysis(query="field validator", filters=AnalysisFilters(kinds=["documentation"]))
     small = ScriptedModel(Analysis=[made_up], Grade=[Grade(grade="sufficient")])
-    strong = ScriptedModel(_Draft=[_Draft(answer="x [E1]", cited=["E1"], abstain=False)])
+    strong = ScriptedModel(_CoveredDraft=[_CoveredDraft(answer="x [E1]", cited=["E1"], coverage="full")])
     d = deps([hit()], small, strong)
     build_knowledge_graph(d).invoke({"question": "How do validators work?", "tenant": "tenant_a"})
     assert d.retriever.filters[0] is None

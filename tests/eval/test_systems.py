@@ -99,7 +99,8 @@ class AgentModel:
                     return schema(grade=g, reason="r")
                 if schema.__name__ == "Rewrite":
                     return schema(query="wallet due diligence")
-                return schema(answer="See [E1].", cited=["E1"], abstain=False)
+                extra = {"coverage": "full"} if "coverage" in schema.model_fields else {"abstain": False}
+                return schema(answer="See [E1].", cited=["E1"], **extra)
         return Bound()
 
 

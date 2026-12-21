@@ -55,7 +55,7 @@ class RetrievalSettings(BaseModel):
     multivector_candidates: int | None = None
     chunk_context: bool = False
     quote_verified: bool = False  # keep only citations whose quoted sentence is in the evidence (plan Q2)  # embed model-written chunk contexts (plan Q5); needs the contextualize job
-    partial_answers: bool = False  # three-way coverage (full / partial / none) instead of a yes/no decline
+    partial_answers: bool = True  # three-way coverage (full / partial / none) instead of a yes/no decline; adopted 2026-12-21
     embed_batch_size: int = 8
     candidates: int = 30
     keep: int = 8

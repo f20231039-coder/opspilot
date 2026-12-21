@@ -70,7 +70,7 @@ an old name); version awareness does. Details: `eval/results/knowledge_ablation_
 ### Accuracy experiments (practice set, 100 in-scope items)
 Five changes were tried against the 67.0% baseline, under an adoption rule fixed before any run (gain
 interval excludes 0, or at least 3 items net with no category losing more than 1; outdated rate stays 0%;
-p50 latency grows by at most 1.5 s). None cleared it, so the shipped pipeline is the baseline:
+p50 latency grows by at most 1.5 s). None cleared it:
 
 | Change | Fully right Δ [95% CI] | Gained / lost | Decision |
 |---|---|---|---|
@@ -81,6 +81,19 @@ p50 latency grows by at most 1.5 s). None cleared it, so the shipped pipeline is
 | Cross-encoder fine-tuned on synthetic hard negatives | −6.0 [−16, +5] | 11 / 17 | Rejected |
 
 Full table and caveats (the Gemini API ran about 2 s slower in the evening): `eval/results/phase_q.md`.
+
+A second round (failure analysis in `reports/improvement_research.md`) measured four fixes against a fresh
+65.0% baseline under the same rule:
+
+| Change | Fully right Δ [95% CI] | Gained / lost | Decision |
+|---|---|---|---|
+| Version parser reads "v2", "Pydantic 1.10" | agent fix, not on this set | — | Kept (bug fix) |
+| Config and Field settings added to the change index | +1.0 [0, +3] | 1 / 0 | Rejected (below +3) |
+| **Partial answers** (full / partial / none instead of answer-or-decline) | **+4.0 [−1, +10]** | 6 / 2 | **Kept** (+1.4 s p50 on like-for-like questions) |
+| Second-opinion model on declines (Gemini 3.6 Flash) | +2.0 [0, +5] | 2 / 0 | Rejected (below +3) |
+
+Partial answers are now on by default. The golden-set table above was scored before this change and has not
+been re-scored.
 
 ### Agents, red-team and judge
 See [`reports/eval_report.md`](reports/eval_report.md).

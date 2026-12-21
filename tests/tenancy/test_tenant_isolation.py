@@ -21,7 +21,7 @@ from opspilot.agents.threads import check_thread_owner, thread_config
 from opspilot.agents.tracing import run_config
 from opspilot.common.config import Settings
 from opspilot.common.contracts import Chunk
-from opspilot.knowledge.answer import _Draft
+from opspilot.knowledge.answer import _CoveredDraft
 from opspilot.knowledge.qdrant_store import index_chunks
 from opspilot.knowledge.retriever import HybridRetriever
 from opspilot.knowledge.version_graph.calendar import VersionCalendar
@@ -79,7 +79,7 @@ class Model:
                     return Analysis(query=SECRET)
                 if schema is Grade:
                     return Grade(grade="sufficient")
-                return _Draft(answer="Answer [E1].", cited=["E1"], abstain=False)
+                return _CoveredDraft(answer="Answer [E1].", cited=["E1"], coverage="full")
         return Bound()
 
 

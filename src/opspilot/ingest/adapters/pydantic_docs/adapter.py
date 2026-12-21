@@ -135,8 +135,10 @@ class PydanticDocsAdapter:
 
     # ---------- graph ----------
     def changes(self, ctx: FetchContext, docs: list[Document], parsed: dict[str, ParsedDoc]) -> list[ApiChange]:
-        """API changes plus config/Field setting changes (the change index behind history notes)."""
+        """API changes, plus config/Field setting changes when `setting_changes` is on (history notes only)."""
         api = self._api_changes(docs, parsed)
+        if not self.sources.get("setting_changes", False):
+            return api
         known = {(c.old_symbol, c.change) for c in api}
         settings = [c for g in self._guides(docs, parsed)
                     for c in extract_setting_changes(parsed[g.doc_id], doc_id=g.doc_id, tenant=self.tenant)

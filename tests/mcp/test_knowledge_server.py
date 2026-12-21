@@ -8,7 +8,7 @@ from mcp import Client
 from opspilot.agents.subgraphs.knowledge import Analysis, Grade, KnowledgeDeps
 from opspilot.common.config import Settings
 from opspilot.common.contracts import Chunk
-from opspilot.knowledge.answer import _Draft
+from opspilot.knowledge.answer import _CoveredDraft
 from opspilot.knowledge.retriever import SearchResult
 from opspilot.knowledge.version_graph.calendar import VersionCalendar
 from opspilot.knowledge.version_graph.changes import ApiChange, ChangeIndex
@@ -57,7 +57,7 @@ def server():
     deps = KnowledgeDeps(retriever=Retriever(), graph_for=lambda t: GRAPH, changes_for=lambda t: CHANGES,
                          calendar_for=lambda t: CAL, chunks_for=lambda t: [CHUNK],
                          small=Model(Analysis=Analysis(query="validators"), Grade=Grade(grade="sufficient")),
-                         strong=Model(_Draft=_Draft(answer="Use it [E1].", cited=["E1"], abstain=False)),
+                         strong=Model(_CoveredDraft=_CoveredDraft(answer="Use it [E1].", cited=["E1"], coverage="full")),
                          settings=Settings())
     return create_knowledge_server("tenant_a", deps)
 
@@ -135,7 +135,7 @@ def test_ask_reports_what_its_model_calls_cost_so_the_calling_run_can_charge_it(
     deps = KnowledgeDeps(retriever=Retriever(), graph_for=lambda t: GRAPH, changes_for=lambda t: CHANGES,
                          calendar_for=lambda t: CAL, chunks_for=lambda t: [CHUNK],
                          small=Priced(Analysis=Analysis(query="validators"), Grade=Grade(grade="sufficient")),
-                         strong=Priced(_Draft=_Draft(answer="Use it [E1].", cited=["E1"], abstain=False)),
+                         strong=Priced(_CoveredDraft=_CoveredDraft(answer="Use it [E1].", cited=["E1"], coverage="full")),
                          settings=settings)
 
     async def go():
