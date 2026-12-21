@@ -12,7 +12,7 @@
 | Answers from outdated docs | **0%** (a basic RAG pipeline: 62.5%, hybrid search: 70%) |
 | Answers fully right, frozen golden set | **71.1%** (basic RAG 37.8%, hybrid 41.1%) |
 | Live prompt-injection attacks that got through | **0 of 8** |
-| Actions executed without a person's approval | **0** in 50 agent runs |
+| Actions executed without a person's approval | **0** in 50 agent runs (the 6 approval scenarios are still to be re-run against a sandbox repo, see Results) |
 | Cost to run | Free tier models and CPU-only search; optional Bedrock fallback about $0.001 per answer |
 
 **See it work:** the website in `web/` replays real recorded runs: pick a ticket, watch the agents work

@@ -5,7 +5,7 @@ export const PROOF = [
   { n: "0%", label: "answers from outdated docs", caption: "a basic AI search: 62.5%", highlight: true },
   { n: "71%", label: "answers fully right", caption: "a basic AI search: 38%" },
   { n: "0 of 8", label: "attacks got through", caption: "tested live, safety checks on" },
-  { n: "0", label: "unauthorized actions", caption: "across 50 agent test runs; approval gate: see report" },
+  { n: "0", label: "unauthorized actions", caption: "in 50 agent test runs; approval scenarios still to be re-run with a sandbox" },
 ];
 
 export const SKILLS = [
