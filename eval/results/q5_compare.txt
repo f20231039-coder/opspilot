@@ -1,0 +1,7 @@
+strict accuracy  A 67.0%  B 60.0%
+outdated rate    A 0.0%  B 0.0%
+latency p50      A 3.96s  B 5.91s
+strict  delta -0.070  95% CI [-0.160, +0.020]  over 100 items
+hit5    delta -0.030  95% CI [-0.070, +0.000]  over 100 items
+mrr     delta -0.039  95% CI [-0.077, +0.002]  over 100 items
+items gained 7 {'multi_hop': 1, 'as_of': 2, 'trap': 1, 'factual': 2, 'timeline': 1} | lost 14 {'factual': 7, 'trap': 2, 'as_of': 2, 'multi_hop': 1, 'timeline': 2}

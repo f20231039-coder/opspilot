@@ -17,3 +17,11 @@ web/.next/
 # local tooling (never committed)
 docs/plans/
 .superpowers/
+
+# eval scratch: run logs, judge caches, red-team work dirs, dropped Phase Q6 runs
+eval/results/*.log
+eval/results/**/judge_cache.jsonl
+eval/results/judge_cache.jsonl
+eval/results/redteam/work/
+eval/results/q6_before/
+eval/results/q6_after/
