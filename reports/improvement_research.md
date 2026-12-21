@@ -144,6 +144,10 @@ all-fresh baseline (`q0_base`, which had a slightly different answer schema) the
 The decision rests on the like-for-like comparison; the margin is small and is stated here so it is not hidden.
 
 **Fix 1 (version parser)** reads "v2", "V2" and "Pydantic 1.10" (a bare major means the last release of that
-line before the next major). Its unit tests are in the suite. Rerunning the four agent scenarios it targets
-(sc_001, sc_003, sc_004, sc_019) is still to do: the 2026-12-21 attempt hit the Flash-Lite daily quota (429) with
-Bedrock still refused, so only one scenario ran, on failing model calls, and it does not count.
+line before the next major). Its unit tests are in the suite. A/B on Mistral Large 3 (same model, same index; one run per scenario; code before vs after the fix):
+the scenarios it targets (sc_001, sc_003, sc_004, sc_019) succeeded 4/4 **before** and 3/4 **after**. Mistral
+did not hit the parser failure that Flash-Lite hit, so this check cannot show a gain; the one miss (sc_019)
+is a run that looped on knowledge calls and answered without the data, in both versions' traces, which is
+run-to-run variation rather than the parser. Fix 1 stays as a bug fix backed by its unit tests; rerunning
+these scenarios on Flash-Lite (the model they failed on) is the remaining check. Results:
+`eval/results/fix1_after`, `eval/results/fix1_before`.
