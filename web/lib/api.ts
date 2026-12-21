@@ -26,10 +26,16 @@ export type Citation = {
   issue_date: string | null; status: DocStatus; status_note: string | null;
 };
 export type Proposal = { id: string; tool: string; args: Record<string, unknown>; reason?: string; evidence_refs?: string[] };
+export type NodeData = { node: string; tool?: string; ok?: boolean; proposed?: string; t?: number; summary?: string | null };
+export type DoneData = {
+  answer: string; citations: Citation[]; grounded?: boolean | null; notes: string[]; abstain_reason?: string | null;
+  // run details (added 2026-12; older recordings lack them)
+  elapsed_s?: number; model?: string; tokens?: { input: number; output: number }; cost_usd?: number;
+};
 export type RunEvent =
-  | { id: number; event: "node"; data: { node: string; tool?: string; ok?: boolean; proposed?: string } }
+  | { id: number; event: "node"; data: NodeData }
   | { id: number; event: "interrupt"; data: { proposal: Proposal; args_hash: string; requested_by?: string } }
-  | { id: number; event: "done"; data: { answer: string; citations: Citation[]; grounded?: boolean | null; notes: string[] } }
+  | { id: number; event: "done"; data: DoneData }
   | { id: number; event: "error"; data: { message: string } };
 
 export type Decision =
