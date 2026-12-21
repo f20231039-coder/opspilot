@@ -245,3 +245,54 @@ def test_triage_knows_what_the_tenants_knowledge_and_data_cover():
     make_triage(Recording())({"question": "How do I validate a field?", "tenant_ctx": ctx})
     assert "Orbit Labs" in prompts[0] and "Pydantic" in prompts[0] and "synthetic_deployments" in prompts[0]
     assert load_tenants()["tenant_b"].scope and "RBI" in load_tenants()["tenant_b"].scope
+
+
+def test_a_date_the_model_read_from_the_ticket_that_cannot_be_used_does_not_end_the_run():
+    """Only an as_of the user gave explicitly ends the run; a phrase triage copied ("last March") is dropped with a note."""
+    import asyncio
+
+    from langchain_core.tools import StructuredTool, ToolException
+
+    from opspilot.agents.graph import knowledge_route
+    from opspilot.agents.nodes.knowledge_agent import make_knowledge_agent
+    from opspilot.knowledge.asof import AS_OF_ERROR
+    from opspilot.tenancy.context import TenantConfig, TenantContext
+
+    seen = []
+
+    async def ask(question, as_of=None):
+        seen.append(as_of)
+        if as_of:
+            raise ToolException(f"{AS_OF_ERROR}cannot read 'last March' as a date or version")
+        return {"answer": "Use field_validator [E1].", "citations": [], "history": [], "abstained": False}
+    tool = StructuredTool(name="versioned-knowledge.ask", description="ask", coroutine=ask, handle_tool_error=True,
+                          args_schema={"type": "object", "properties": {"question": {"type": "string"},
+                                                                        "as_of": {"type": "string"}}})
+
+    class Registry:
+        def visible_tools(self, ctx, agent):
+            return [tool]
+    cfg = TenantConfig(name="tenant_a", display_name="A", adapters=[], db_path="x.sqlite", collection="kb",
+                       demo_users=[], allowed_tools=[])
+    st = {"question": "How did validators work last March?", "as_of": "last March", "as_of_extracted": True,
+          "findings": {}, "notes": [],
+          "tenant_ctx": TenantContext(tenant_id="tenant_a", user_id="u", role="operator", config=cfg)}
+    out = asyncio.run(make_knowledge_agent(Registry())(st))
+    assert seen == ["last March", None]
+    assert not out.get("abstain_reason") and knowledge_route(out) == "supervisor"
+    assert out["findings"]["knowledge"]["raw"]["answer"].startswith("Use field_validator")
+    assert any("last March" in n for n in out["notes"])
+
+
+def test_triage_marks_a_date_it_read_from_the_ticket_as_extracted():
+    from opspilot.agents.nodes.triage import make_triage
+    from opspilot.agents.state import Triage
+
+    class Small:
+        def with_structured_output(self, schema):
+            class B:
+                def invoke(self, messages):
+                    return Triage(intent="knowledge", severity="sev3", owner_team="t", as_of="last March", plan=[])
+            return B()
+    assert make_triage(Small())({"question": "q"})["as_of_extracted"] is True
+    assert make_triage(Small())({"question": "q", "as_of": "2024-03-01"})["as_of_extracted"] is False

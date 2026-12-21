@@ -31,3 +31,14 @@ def test_callback_reads_usage_metadata():
                     response_metadata={"model_name": "m"})
     CostCallbackHandler(t).on_llm_end(LLMResult(generations=[[ChatGeneration(message=msg)]]))
     assert t.spent == pytest.approx(1.0)
+
+
+def test_the_cap_stops_the_run_once_so_the_partial_answer_can_still_be_written():
+    """After the first CostCapExceeded the graph routes to synthesize; that call must not trip the cap again."""
+    t = CostTracker(cap_usd=0.04, prices={"m": (1000.0, 0.0)})
+    with pytest.raises(CostCapExceeded):
+        t.add("m", input_tokens=41, output_tokens=0)   # $0.041 > $0.04: stop the agents
+    t.add("m", input_tokens=5, output_tokens=0)        # the partial-answer call: counted, not raised
+    assert t.capped and t.spent == pytest.approx(0.046)
+    with pytest.raises(CostCapExceeded):               # the allowance is 25% of the cap, then every call stops
+        t.add("m", input_tokens=5, output_tokens=0)    # $0.051 > $0.05

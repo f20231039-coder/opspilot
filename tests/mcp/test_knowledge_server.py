@@ -1,6 +1,7 @@
 import asyncio
 from datetime import date
 
+import pytest
 from helpers import make_doc
 from mcp import Client
 
@@ -115,3 +116,30 @@ def test_list_changes_filters_by_version_and_symbol():
     sym = call("list_changes", {"symbol": "old_thing"}).structured_content["result"]
     assert [c["change"] for c in sym] == ["removed"]
     assert len(call("list_changes").structured_content["result"]) == 2
+
+
+def test_ask_reports_what_its_model_calls_cost_so_the_calling_run_can_charge_it():
+    from opspilot.common.llm import run_tracker
+
+    class Priced(Model):
+        def with_structured_output(self, schema):
+            bound = super().with_structured_output(schema)
+
+            class B:
+                def invoke(self, messages):
+                    run_tracker().add("m", input_tokens=1000, output_tokens=0)  # what a priced model reports
+                    return bound.invoke(messages)
+            return B()
+    settings = Settings()
+    settings.models.prices = {"m": (10.0, 0.0)}  # $0.01 per call
+    deps = KnowledgeDeps(retriever=Retriever(), graph_for=lambda t: GRAPH, changes_for=lambda t: CHANGES,
+                         calendar_for=lambda t: CAL, chunks_for=lambda t: [CHUNK],
+                         small=Priced(Analysis=Analysis(query="validators"), Grade=Grade(grade="sufficient")),
+                         strong=Priced(_Draft=_Draft(answer="Use it [E1].", cited=["E1"], abstain=False)),
+                         settings=settings)
+
+    async def go():
+        async with Client(create_knowledge_server("tenant_a", deps=deps)) as c:
+            return (await c.call_tool("ask", {"question": "How do I validate a field?"})).structured_content
+    out = asyncio.run(go())
+    assert out["cost_usd"] == pytest.approx(0.03)  # analyze + grade + compose

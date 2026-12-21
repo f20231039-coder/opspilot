@@ -18,5 +18,5 @@ def make_triage(small):
         t: Triage = small.with_structured_output(Triage).invoke(
             [("system", load_prompt("triage")), ("human", f"{company}<request>\n{question}\n</request>")])
         return {"intent": t.intent, "severity": t.severity, "owner_team": t.owner_team, "as_of": state.get("as_of") or t.as_of,
-                "plan": t.plan}
+                "as_of_extracted": not state.get("as_of") and bool(t.as_of), "plan": t.plan}
     return triage

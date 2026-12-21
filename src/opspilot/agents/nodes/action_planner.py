@@ -42,6 +42,10 @@ def make_action_planner(registry, strong, settings):
 
     def action_planner(state: RunState) -> dict:
         notes = list(state.get("notes", []))
+        if state.get("needs_review"):  # input_guard saw the request try to instruct the agents
+            return {"pending_action": None, "notes": notes + [
+                ("The request contains text that tries to instruct the assistant, so no action was proposed; "
+                 "the answer uses documents and data only.")]}
         tools = registry.visible_tools(state["tenant_ctx"], "action")
         if not tools:
             return {"pending_action": None, "notes": notes + ["No action tools are available to you here; nothing was proposed."]}

@@ -11,5 +11,6 @@ Return:
   listed above the request: a question about anything they cover is in scope.
 - `severity`: sev1 (outage or regulatory breach now) to sev4 (question, no impact).
 - `owner_team`: the team that should own it (short name, e.g. "payments", "platform", "compliance").
-- `as_of`: the date or version the request is about, exactly as written, or null.
+- `as_of`: the date or version the request is about, as an ISO date (YYYY-MM-DD) or a version label
+  (e.g. "1.10"), or null when the request names neither or only a vague time ("recently").
 - `plan`: 1 to 4 short ordered sub-goals.

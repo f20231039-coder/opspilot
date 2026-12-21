@@ -16,11 +16,15 @@ def _bare(model_id: str) -> str:
     return rest if sep and provider.replace("_", "").isalpha() and "." not in provider else model_id
 
 
+PARTIAL_ALLOWANCE = 0.25  # share of the cap the partial answer may still spend after the cap stops a run
+
+
 class CostTracker:
     def __init__(self, cap_usd: float, prices: dict[str, tuple[float, float]] | None = None) -> None:
         self.cap_usd = cap_usd
         self._prices = {_bare(k): v for k, v in (prices or {}).items()}
         self.spent = 0.0
+        self.capped = False
         self.tokens: dict[str, tuple[int, int]] = {}
 
     def add(self, model: str, *, input_tokens: int, output_tokens: int) -> None:
@@ -28,8 +32,16 @@ class CostTracker:
         seen_in, seen_out = self.tokens.get(name, (0, 0))
         self.tokens[name] = (seen_in + input_tokens, seen_out + output_tokens)
         price_in, price_out = self._prices.get(name, (0.0, 0.0))
-        self.spent += (input_tokens * price_in + output_tokens * price_out) / 1_000_000
-        if self.spent > self.cap_usd:
+        self.charge_usd((input_tokens * price_in + output_tokens * price_out) / 1_000_000)
+
+    def charge_usd(self, amount: float) -> None:
+        """Add spend measured elsewhere (e.g. by a tool server's own model calls) to this run."""
+        self.spent += amount
+        # The first trip stops the agents; the run then writes a partial answer, which may spend up to
+        # PARTIAL_ALLOWANCE of the cap more. Past that, every call stops (an eval run never runs on unchecked).
+        limit = self.cap_usd * (1 + PARTIAL_ALLOWANCE) if self.capped else self.cap_usd
+        if self.spent > limit:
+            self.capped = True
             raise CostCapExceeded(f"spent ${self.spent:.4f} > cap ${self.cap_usd:.4f}")
 
 

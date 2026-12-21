@@ -17,6 +17,7 @@ class KnowledgeAnswer(BaseModel):
     citations: list[Citation]
     history: list[str]
     abstained: bool
+    cost_usd: float = 0.0  # what this answer's model calls cost; the calling run charges it to its budget
 
 
 class _Quote(BaseModel):

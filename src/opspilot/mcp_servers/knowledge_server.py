@@ -7,6 +7,7 @@ model can never ask about another tenant's data. Another tenant's document id is
 """
 
 import argparse
+import contextvars
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -14,6 +15,7 @@ from pydantic import BaseModel
 
 from opspilot.agents.subgraphs.knowledge import KnowledgeDeps, build_knowledge_graph
 from opspilot.common.contracts import Document, Edge
+from opspilot.common.llm import start_run
 from opspilot.knowledge.answer import KnowledgeAnswer
 from opspilot.knowledge.asof import AS_OF_ERROR, AsOfError, resolve_as_of
 from opspilot.knowledge.version_graph.changes import ApiChange
@@ -48,10 +50,15 @@ def create_knowledge_server(tenant: str, deps: KnowledgeDeps) -> MCPServer:
             resolve_as_of(as_of, deps.calendar_for(tenant), earliest=None)
         except AsOfError as exc:
             raise ToolError(f"{AS_OF_ERROR}{exc}") from exc
-        state = knowledge.invoke({"question": question, "tenant": tenant, "as_of_raw": as_of})
+        # The server's tasks never hold the calling run's tracker (they start with the server), so each call
+        # counts its own spend and returns it; the knowledge agent charges it to the run's budget.
+        def answer():
+            tracker = start_run(deps.settings)
+            return tracker, knowledge.invoke({"question": question, "tenant": tenant, "as_of_raw": as_of})
+        tracker, state = contextvars.copy_context().run(answer)
         if state.get("error"):
             raise ToolError(state["error"])
-        return state["answer"]
+        return state["answer"].model_copy(update={"cost_usd": tracker.spent})
 
     @server.tool()
     def get_document(doc_id: str) -> DocumentView:

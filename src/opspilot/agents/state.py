@@ -41,6 +41,7 @@ class RunState(TypedDict, total=False):
     role: str
     question: str
     as_of: str | None
+    as_of_extracted: bool   # as_of was read from the ticket by triage, not given by the user
     intent: str
     severity: str
     owner_team: str
