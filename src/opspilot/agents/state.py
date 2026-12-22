@@ -55,6 +55,7 @@ class RunState(TypedDict, total=False):
     citations: list[Citation]
     grounded: bool
     steps: int
+    visits: dict[str, int]  # how often the supervisor sent the run to each specialist
     retries: int
     needs_review: bool
     cost_usd: float

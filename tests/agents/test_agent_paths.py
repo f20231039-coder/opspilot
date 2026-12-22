@@ -76,9 +76,29 @@ def test_knowledge_question_runs_the_knowledge_agent_then_synthesizes():
 def test_step_cap_forces_synthesize():
     nodes = Nodes()
     small = Scripted(Triage=[triage("multi", ("a", "b"))], NextStep=[NextStep(next="knowledge", reason="again")])
-    out = run(small, nodes)
-    assert out["steps"] == Settings().agents.max_steps == 8
+    settings = Settings()
+    settings.agents.max_visits_per_agent = 99  # isolate the step cap from the per-agent cap
+    out = run(small, nodes, settings=settings)
+    assert out["steps"] == settings.agents.max_steps == 8
     assert nodes.ran[-1] == "synthesize" and nodes.ran.count("knowledge") == 8
+
+
+def test_a_specialist_that_keeps_being_picked_runs_twice_then_the_run_answers():
+    nodes = Nodes()
+    small = Scripted(Triage=[triage("multi", ("a", "b"))], NextStep=[NextStep(next="knowledge", reason="again")])
+    out = run(small, nodes)
+    assert nodes.ran == ["knowledge", "knowledge", "synthesize"]
+    assert any("knowledge" in n and "twice" in n for n in out["notes"])
+
+
+def test_after_two_tries_the_supervisor_moves_on_to_the_next_specialist():
+    nodes = Nodes()
+    small = Scripted(Triage=[triage("multi", ("a", "b"))],
+                     NextStep=[NextStep(next="knowledge", reason="r"), NextStep(next="knowledge", reason="retry"),
+                               NextStep(next="data", reason="r"), NextStep(next="finish", reason="r")])
+    out = run(small, nodes)
+    assert nodes.ran == ["knowledge", "knowledge", "data", "synthesize"]
+    assert out["visits"] == {"knowledge": 2, "data": 1}
 
 
 def test_an_agent_outside_the_plan_is_coerced_to_finish():

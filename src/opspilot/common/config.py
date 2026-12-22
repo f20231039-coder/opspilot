@@ -90,6 +90,7 @@ class HostedSettings(BaseModel):
 
 class AgentSettings(BaseModel):
     max_steps: int = 8  # supervisor decisions per run; then synthesize
+    max_visits_per_agent: int = 2  # one try and one retry per specialist; then it is no longer offered
     sql_retries: int = 2  # data agent: rewrites of rejected SQL (strong model)
     synthesis_retries: int = 2  # re-synthesize after a failed grounding/output check, then abstain
 
