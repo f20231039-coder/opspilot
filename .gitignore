@@ -15,14 +15,11 @@ __pycache__/
 web/node_modules/
 web/.next/
 
-# eval scratch: run logs, judge caches, red-team work dirs, dropped Phase Q6 runs
+# eval scratch: run logs, judge caches, red-team work dirs
 eval/results/*.log
 eval/results/**/judge_cache.jsonl
 eval/results/judge_cache.jsonl
-eval/results/redteam/work/
-eval/results/q6_before/
-eval/results/q6_after/
+eval/results/**/work/
 
 # assembled Hugging Face Space (scripts/deploy_space.py --dry-run)
 space-build/
-eval/results/**/work/

@@ -1,8 +1,8 @@
 # Why answers fail, and what to change next
 
 Research done 2026-12-21. Every item-level finding below comes from the **practice set** (106 questions,
-`eval/practice_set.jsonl`) and its two saved baseline runs: Gemini 3.5 Flash-Lite (`eval/results/q0_base`)
-and Mistral Large 3 (`eval/results/qm_base`). The frozen golden set was used for counts only, so nothing
+`eval/practice_set.jsonl`) and its two saved baseline runs: Gemini 3.5 Flash-Lite (`eval/results/experiments/q0_base`)
+and Mistral Large 3 (`eval/results/experiments/qm_base`). The frozen golden set was used for counts only, so nothing
 here is tuned on it.
 
 ## 1. Where the 33 failures happen (practice set, Flash-Lite, 100 in-scope questions)
@@ -81,7 +81,7 @@ Everything on the retrieval side has lowered the score. Retrieval should be left
 stayed after Q2 was rejected (switched off, still in the schema), so Q4 and Q5 answered with a slightly
 different format than the Q0 baseline they were compared to. Both lost by 6-7 items, more than this
 difference is likely to explain, but the fixes below are measured against a fresh baseline on the current
-code (`eval/results/f_base`).
+code (`eval/results/experiments/f_base`).
 
 ## 4. What to change, ranked
 
@@ -122,7 +122,7 @@ move from 70% toward 86%, and answer correctness from about 86% toward 90%.
 
 ## 7. Results (measured 2026-12-21)
 
-Practice set, Flash-Lite, 100 in-scope questions, against a fresh baseline (`eval/results/f_base`, strict
+Practice set, Flash-Lite, 100 in-scope questions, against a fresh baseline (`eval/results/experiments/f_base`, strict
 65.0%, outdated 0%). Rule: keep a change if the 95% CI low end is above 0, or it gains at least 3 items net
 with no category losing more than 1; in both cases outdated stays 0% and p50 latency grows by at most 1.5 s.
 
@@ -140,7 +140,7 @@ states the gap, instead of declining the whole question.
 **Note on latency.** The baseline mixes answers replayed from the cache (under 1.5 s) with fresh calls, so its
 p50 (2.17 s) is not comparable with a run of fresh calls (6.46 s). On the 57 questions answered fresh in
 both runs, partial answers add a median **+1.43 s**, inside the 1.5 s limit but close to it. Against the older
-all-fresh baseline (`q0_base`, which had a slightly different answer schema) the median difference is +1.87 s.
+all-fresh baseline (`experiments/q0_base`, which had a slightly different answer schema) the median difference is +1.87 s.
 The decision rests on the like-for-like comparison; the margin is small and is stated here so it is not hidden.
 
 **Fix 1 (version parser)** reads "v2", "V2" and "Pydantic 1.10" (a bare major means the last release of that
@@ -150,4 +150,4 @@ did not hit the parser failure that Flash-Lite hit, so this check cannot show a 
 is a run that looped on knowledge calls and answered without the data, in both versions' traces, which is
 run-to-run variation rather than the parser. Fix 1 stays as a bug fix backed by its unit tests; rerunning
 these scenarios on Flash-Lite (the model they failed on) is the remaining check. Results:
-`eval/results/fix1_after`, `eval/results/fix1_before`.
+`eval/results/experiments/fix1_after`, `eval/results/experiments/fix1_before`.
