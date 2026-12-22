@@ -60,3 +60,9 @@ def test_visitors_are_told_apart_by_the_forwarded_address(tmp_path):
             return [(await client.post("/runs", json={"ticket": TICKET}, headers=hdr(ip))).status_code
                     for ip in ("1.1.1.1", "1.1.1.1", "2.2.2.2")]
     assert asyncio.run(go()) == [202, 429, 202]
+
+
+def test_the_hourly_message_reads_naturally_for_one_run():
+    lim = RunLimiter(daily_runs=10, per_client_per_hour=1, clock=Clock())
+    lim.check("a")
+    assert "1 live run an hour" in lim.check("a")

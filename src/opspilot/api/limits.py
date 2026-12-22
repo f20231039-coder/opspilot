@@ -31,7 +31,8 @@ class RunLimiter:
             return (f"The live demo has used its {self.daily_runs} runs for today. Try again tomorrow, "
                     "or watch the recorded runs.")
         if len(recent) >= self.per_client_per_hour:
-            return (f"You can start {self.per_client_per_hour} live runs an hour. Try again later, "
+            runs = "live run" if self.per_client_per_hour == 1 else "live runs"
+            return (f"You can start {self.per_client_per_hour} {runs} an hour. Try again later, "
                     "or watch the recorded runs.")
         self._today += 1
         recent.append(now)
