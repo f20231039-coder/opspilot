@@ -182,3 +182,6 @@ Playwright · Gemini free tier · Langfuse (optional)
 ## Disclaimer
 Educational project. The companies are fictional. Write actions run only against a sandbox repository
 owned by the author.
+
+## License
+Code: [MIT](LICENSE). Data sources keep their own licences (see Data and credits).
