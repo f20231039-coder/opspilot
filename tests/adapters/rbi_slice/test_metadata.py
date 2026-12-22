@@ -68,7 +68,7 @@ def test_notice_lists_are_not_content_bearing():
     assert m.kind == "notice_list" and m.content_bearing is False
 
 
-def test_dedupe_same_hash_old_and_new_site():  # DATA.md §5
+def test_dedupe_same_hash_old_and_new_site():  # docs/DATA.md §5
     a = make_doc(doc_id="rbi_2025-26_101", sha256="x", source_url="https://rbi.org.in/a")
     b = make_doc(doc_id="rbi_2025-26_101", sha256="x", source_url="https://website.rbi.org.in/a")
     assert len(dedupe([a, b])) == 1

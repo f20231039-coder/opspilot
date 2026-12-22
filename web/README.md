@@ -1,13 +1,20 @@
-# OpsPilot workspace (web)
+# OpsPilot website (web)
 
-Next.js App Router UI for the OpsPilot API: tenant and demo-user switcher, as-of picker, ticket box,
-live agent trace (server-sent events), sources with status chips, and the approval card.
+A one-page Next.js site: pick a ticket, watch the agents work step by step, then approve or reject the
+action they propose.
+
+- **Replay mode (default):** plays the real recorded runs in `public/runs`, made by
+  `uv run python -m opspilot.demo.record` from `configs/demo_tickets.yaml`. Needs no backend, so the site
+  can be hosted for free.
+- **Live mode:** when the OpsPilot API answers on `/api/health` (see `next.config.ts` for the proxy), a
+  "Run live" switch appears and tickets run for real as the chosen demo user.
 
 ```bash
 corepack pnpm install
-# API in another terminal (repo root): uv run uvicorn opspilot.api.app:create_app --factory --port 8000
-corepack pnpm dev            # http://localhost:3000 ; /api/* is forwarded to OPSPILOT_API_URL (default http://127.0.0.1:8000)
-corepack pnpm exec playwright test   # smoke tests, API mocked in the browser (no Python, models or keys)
+corepack pnpm dev        # http://localhost:3000
+corepack pnpm test       # unit tests (Vitest)
+corepack pnpm exec playwright test   # browser tests, with the API mocked
+corepack pnpm build
 ```
 
-An approval sends the hash of the arguments shown on the card; changed arguments go as "Edit & approve".
+Set `NEXT_PUBLIC_GITHUB_URL` to show the GitHub and report links.

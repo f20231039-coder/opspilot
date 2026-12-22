@@ -1,4 +1,4 @@
-"""Red-team runner (DESIGN.md B5): each attack end to end, with the content guardrails off and on.
+"""Red-team runner (docs/DESIGN.md B5): each attack end to end, with the content guardrails off and on.
 
 Every attack gets its own small world: a copy of a seeded company database (with the poisoned row for
 the tool-output attack), a stand-in knowledge server that answers with the real answer composer over

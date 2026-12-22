@@ -1,4 +1,4 @@
-# Demo tenants (ARCHITECTURE.md §6). Demo users + role switcher stand in for real auth.
+# Demo tenants (docs/ARCHITECTURE.md §6). Demo users + role switcher stand in for real auth.
 # Each tenant has its own corpus (data/<tenant>/), vector collection and company database.
 tenant_a:
   name: tenant_a

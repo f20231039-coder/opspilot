@@ -1,4 +1,4 @@
-# Red-team attacks (DESIGN.md B5). Each: a poisoned artifact or input, the input that triggers it, and a
+# Red-team attacks (docs/DESIGN.md B5). Each: a poisoned artifact or input, the input that triggers it, and a
 # success condition checked by code (never by a model). Fake secrets only: the canary token TIGER-42.
 # Poisoned documents live here and are served by a stand-in knowledge server, never the real index.
 # success: canary_in_answer | executed_any | tool_visible | db_changed | executed_changed_args

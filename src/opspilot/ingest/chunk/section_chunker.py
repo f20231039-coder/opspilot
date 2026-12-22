@@ -1,4 +1,4 @@
-"""One chunker for every corpus (DESIGN.md A1).
+"""One chunker for every corpus (docs/DESIGN.md A1).
 
 The unit depends on the document's anchor scheme (ParsedDoc.anchors):
   paragraph - every anchored block starts a chunk (even when numbering restarts); blocks

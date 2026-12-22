@@ -1,7 +1,7 @@
 """Tenant configuration (configs/tenants.yaml) and the TenantContext every layer receives.
 
 TenantContext is built once per request from the signed-in (demo) user and passed down to
-every node and tool; tools never take a tenant id from model output (ARCHITECTURE.md §6).
+every node and tool; tools never take a tenant id from model output (docs/ARCHITECTURE.md §6).
 """
 
 from pathlib import Path

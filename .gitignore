@@ -14,9 +14,6 @@ __pycache__/
 # node
 web/node_modules/
 web/.next/
-# local tooling (never committed)
-docs/plans/
-.superpowers/
 
 # eval scratch: run logs, judge caches, red-team work dirs, dropped Phase Q6 runs
 eval/results/*.log

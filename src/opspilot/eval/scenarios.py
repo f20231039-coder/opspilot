@@ -1,4 +1,4 @@
-"""Agent trajectory scenarios (eval/scenarios.jsonl, DATA.md §3.2), frozen by sha256 like the golden set."""
+"""Agent trajectory scenarios (eval/scenarios.jsonl, docs/DATA.md §3.2), frozen by sha256 like the golden set."""
 
 import json
 from pathlib import Path

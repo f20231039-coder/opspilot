@@ -17,7 +17,7 @@ SETTINGS_FILE = Path("configs/settings.yaml")
 
 class CrawlerSettings(BaseModel):
     contact: str | None = None  # goes into the User-Agent; set in .env, never committed
-    min_delay_s: float = Field(3.0, ge=2.0)  # DATA.md: >= 2-3 s between requests
+    min_delay_s: float = Field(3.0, ge=2.0)  # docs/DATA.md: >= 2-3 s between requests
     max_retries: int = 3
     timeout_s: float = 30.0
 

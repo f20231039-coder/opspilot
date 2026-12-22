@@ -2,7 +2,7 @@
 
 Only HTML pages on www.rbi.org.in are fetched. PDFs on rbidocs.rbi.org.in sit behind a
 bot-protection challenge, which this crawler does not try to get around; the HTML pages
-carry the same text (DATA.md prefers HTML where available).
+carry the same text (docs/DATA.md prefers HTML where available).
 """
 
 import hashlib

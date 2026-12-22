@@ -1,4 +1,4 @@
-"""The run state shared by every node of the supervisor graph (ARCHITECTURE.md section 2)."""
+"""The run state shared by every node of the supervisor graph (docs/ARCHITECTURE.md section 2)."""
 
 from typing import Any, Literal, TypedDict
 

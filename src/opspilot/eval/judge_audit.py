@@ -1,4 +1,4 @@
-"""Judge bias audit (DESIGN.md B6): agreement and Cohen's kappa against hand grades, position bias
+"""Judge bias audit (docs/DESIGN.md B6): agreement and Cohen's kappa against hand grades, position bias
 (order flips), length bias (padded answers), and prediction-powered inference (PPI) intervals."""
 
 import json

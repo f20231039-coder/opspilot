@@ -1,4 +1,4 @@
-"""Architecture guard: the core stays domain-agnostic (ARCHITECTURE.md §2, Phase F).
+"""Architecture guard: the core stays domain-agnostic (docs/ARCHITECTURE.md §2, Phase F).
 
 Core = every module under src/opspilot except the source adapters (src/opspilot/ingest/adapters/).
 """

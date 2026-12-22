@@ -1,4 +1,4 @@
-# In-scope sources (DATA.md §1, PRD.md §4). Re-check the RBI MD page at crawl time.
+# In-scope sources (docs/DATA.md §1, docs/PRD.md §4). Re-check the RBI MD page at crawl time.
 rbi:
   base_url: https://www.rbi.org.in
   # rbidocs.rbi.org.in (PDFs) answers with a bot-protection challenge, so only HTML pages are crawled.
@@ -16,7 +16,7 @@ rbi:
   # Official lists fetched as pages of their own (not documents): who withdrew what, and when.
   official_lists:
     withdrawn_dor: https://www.rbi.org.in/Scripts/NotificationUserWithdrawnCircularDOR.aspx
-  # Documents kept for the index (DATA.md §1.2); must_have documents are always kept.
+  # Documents kept for the index (docs/DATA.md §1.2); must_have documents are always kept.
   in_scope_topics: [kyc, ppi, payment_aggregator]
   topics:
     kyc: ["know your customer", "kyc"]

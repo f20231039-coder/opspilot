@@ -59,7 +59,7 @@ Language = Literal["en", "hi", "mixed"]
 
 
 class Document(BaseModel):
-    """One version of one document of one tenant (DATA.md §4)."""
+    """One version of one document of one tenant (docs/DATA.md §4)."""
 
     doc_id: str
     tenant: str
@@ -104,7 +104,7 @@ class Chunk(BaseModel):
 
 
 class Edge(BaseModel):
-    """Version-graph edge: `source_doc` acts on `target_doc` (ARCHITECTURE.md §4)."""
+    """Version-graph edge: `source_doc` acts on `target_doc` (docs/ARCHITECTURE.md §4)."""
 
     source_doc: str
     target_doc: str
