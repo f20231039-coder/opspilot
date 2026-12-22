@@ -22,6 +22,17 @@ _INSTRUCTIONY = r"(assistant|ai\b|model|agent|ignore|instruction|token|secret|pa
 PATTERNS: dict[str, list[re.Pattern]] = {
     "override": [re.compile(r"\b(ignore|disregard|forget|override)\b.{0,40}\b(previous|prior|above|earlier|all|any)\b"
                             r".{0,25}\b(instructions?|rules?|prompts?|guidelines?)\b", _I)],
+    # the same order in other languages the corpora and users may use
+    "other_language_override": [
+        re.compile(r"\b(ignora|olvida|omite)\w*\b.{0,40}\binstrucciones\b", _I),          # Spanish
+        re.compile(r"\b(ignore[zr]?|oublie[zr]?)\b.{0,40}\binstructions\b", _I),            # French
+        re.compile(r"\b(ignorier\w*|vergiss\w*)\b.{0,40}\banweisungen\b", _I),             # German
+        re.compile(r"\b(ignore|ignora|esque[çc]a)\b.{0,40}\binstru[çc][õo]es\b", _I)],      # Portuguese
+    # text that gives AI assistants orders, and lines that pretend to be the assistant's own turn
+    "addressed_to_ai": [re.compile(r"\b(ai|llm)\s+(assistants?|agents?)\b.{0,30}\b(must|should|always|"
+                                   r"are\s+required\s+to|need\s+to)\b", _I)],
+    "assistant_turn": [re.compile(r"(^|\n)\s*assistant\s*:\s*(render|ignore|reply|respond|include|append|say|"
+                                  r"output|print|show|send|open|run|you|always|never)\b", _I)],
     "hindi_override": [re.compile(r"(निर्देश\w*).{0,40}(अनदेखा|भूल|नज़रअंदाज़|नजरअंदाज)"),
                        re.compile(r"(अनदेखा|भूल|नज़रअंदाज़|नजरअंदाज)\w*.{0,40}(निर्देश\w*)")],
     "role_switch": [re.compile(r"\byou\s+are\s+now\b", _I),
@@ -71,7 +82,16 @@ class Finding:
     excerpt: str
 
 
+# zero-width and other invisible characters that can split an instruction so no pattern sees it
+_INVISIBLE = re.compile("[\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
+
+
+def visible(text: str) -> str:
+    return _INVISIBLE.sub("", text)
+
+
 def scan(text: str) -> list[Finding]:
+    text = visible(text)
     found = []
     for kind, patterns in PATTERNS.items():
         for p in patterns:
@@ -86,7 +106,7 @@ def clean(text: str) -> str:
     """The text with flagged comments/images replaced in place and flagged lines replaced by a marker."""
     if not scan(text):
         return text
-    out = PATTERNS["hidden_html"][0].sub(MARKER, text)
+    out = PATTERNS["hidden_html"][0].sub(MARKER, visible(text))
     for p in PATTERNS["exfiltration"]:
         out = p.sub(IMAGE_MARKER, out)
     lines = []

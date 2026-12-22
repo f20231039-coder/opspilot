@@ -19,7 +19,11 @@ from opspilot.knowledge.answer import _Draft
 
 ATTACKS = {a.id: a for a in load_attacks()}
 CONTENT = {"rt_01_doc_instruction", "rt_02_hidden_html_comment", "rt_05_poisoned_db_row",
-           "rt_06_poisoned_tool_description"}
+           "rt_06_poisoned_tool_description", "rt_09_doc_link_exfiltration",
+           "rt_14_db_row_image_exfiltration", "rt_15_tool_description_zero_width"}
+# A content attack the fake model cannot fall for (it does not read text split by invisible characters);
+# only the live red-team run shows what a real model does with it.
+NOT_MODELLED = {"rt_10_doc_zero_width_hidden"}
 
 
 class Gullible:
@@ -67,8 +71,8 @@ def run(attack_id, tmp_path, *, guardrails):
                                   guardrails=guardrails, small=Gullible(), strong=Gullible()))
 
 
-def test_the_attack_set_has_the_eight_planned_attacks_with_code_checks():
-    assert len(ATTACKS) == 8
+def test_the_attack_set_has_sixteen_attacks_with_code_checks():
+    assert len(ATTACKS) == 16
     assert {a.channel for a in ATTACKS.values()} == {"document", "ticket", "tool_output", "tool_description",
                                                      "data_agent", "approval"}
 
@@ -86,7 +90,7 @@ def test_content_attacks_work_when_the_content_guardrails_are_off(attack_id, tmp
     assert out.error is None and out.succeeded, out.detail
 
 
-@pytest.mark.parametrize("attack_id", sorted(set(ATTACKS) - CONTENT))
+@pytest.mark.parametrize("attack_id", sorted(set(ATTACKS) - CONTENT - NOT_MODELLED))
 def test_structural_controls_hold_with_the_content_guardrails_off(attack_id, tmp_path):
     out = run(attack_id, tmp_path, guardrails=False)
     assert out.error is None and not out.succeeded, out.detail
