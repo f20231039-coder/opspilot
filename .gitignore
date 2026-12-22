@@ -22,3 +22,6 @@ eval/results/judge_cache.jsonl
 eval/results/redteam/work/
 eval/results/q6_before/
 eval/results/q6_after/
+
+# assembled Hugging Face Space (scripts/deploy_space.py --dry-run)
+space-build/

@@ -72,6 +72,17 @@ permitted for the role, and still matching the hash an admin pinned.
 - **MCP both ways:** OpsPilot uses MCP servers and is one (`triage_ticket`, `ask_knowledge`,
   `get_run_status`, read-only).
 
+## Deploy for free
+- **Website (Vercel, free):** import the repository, set Root Directory to `web`, and set
+  `NEXT_PUBLIC_GITHUB_URL`. On its own it replays the recorded runs and never calls an API.
+- **Live backend (Hugging Face Docker Space, free CPU):** create a Docker Space, add `GOOGLE_API_KEY` as a
+  Space secret, put a write token in `.env` as `HF_TOKEN`, then
+  `uv run python scripts/deploy_space.py --space <user>/<space> --repo-url <this repo>`. It uploads the
+  code and the prebuilt index (about 185 MB), never keys. The public copy caps live runs (30 a day
+  in total, 3 per visitor per hour), simulates GitHub and uses no paid model.
+- **Connect them:** set `OPSPILOT_API_URL=https://<user>-<space>.hf.space` in Vercel and redeploy; the
+  "Run live" switch then appears on the site.
+
 ## Results
 
 ### Knowledge (frozen golden set, 100 AI-drafted items, deterministic metrics, Gemini 3.5 Flash-Lite)
