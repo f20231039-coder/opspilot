@@ -7,6 +7,7 @@ stored with the decision; execute_tool re-checks it before running anything.
 from langgraph.types import interrupt
 
 from opspilot.agents.nodes.policy_check import pending
+from opspilot.agents.nodes.tools import finding
 from opspilot.agents.state import RunState
 from opspilot.policy.approvals import ApprovalDecision, args_hash
 from opspilot.policy.audit import AuditEvent
@@ -32,7 +33,11 @@ def make_reject_recorder(audit):
                                tool=proposal["tool"], args_hash=record["args_hash"], decision="reject",
                                outcome="rejected", proposal_id=proposal["id"], approver=record["approver_id"]))
         note = f"Action {proposal['tool']} was rejected by {record['approver_id']}; not executed."
-        return {"pending_action": None, "notes": list(state.get("notes", [])) + [note]}
+        # also a finding: the grounding check accepts only claims the findings support, and "nothing was
+        # filed" is one the answer should make
+        rejected_finding = finding(proposal["tool"], None, error=note)
+        return {"pending_action": None, "notes": list(state.get("notes", [])) + [note],
+                "findings": {**state.get("findings", {}), "action": rejected_finding}}
     return rejected
 
 

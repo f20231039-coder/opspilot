@@ -82,6 +82,14 @@ def test_reject_writes_nothing_and_the_answer_says_so(tmp_path):
     assert (event.decision, event.outcome) == ("reject", "rejected")
 
 
+def test_a_rejection_is_a_finding_the_answer_can_cite(tmp_path):
+    """The grounding check only accepts claims the findings support; "not filed" must be one of them."""
+    _, _, out = run_flow(tmp_path, "orbit-operator", {"decision": "reject", "approver_id": "orbit-approver"})
+    action = out["findings"]["action"]
+    assert "rejected" in action["content"] and "not executed" in action["content"]
+    assert "github.issue_write" in action["content"]
+
+
 def test_edited_arguments_are_executed_and_hashed(tmp_path):
     edited = {**ARGS, "title": "Payments 5xx after 2.9.0 (sev2)"}
     world, _, _ = run_flow(tmp_path, "orbit-operator",
