@@ -9,10 +9,10 @@
 
 | What | Measured result |
 |---|---|
-| Answers from outdated docs | **0%** (a basic RAG pipeline: 62.5%, hybrid search: 70%) |
-| Answers fully right, frozen golden set | **71.1%** (basic RAG 37.8%, hybrid 41.1%) |
-| Live prompt-injection attacks that got through | **0 of 8** |
-| Actions executed without a person's approval | **0** in 50 agent runs (the 6 approval scenarios are still to be re-run against a sandbox repo, see Results) |
+| Answers right, 200-question frozen golden set | **83.3%** with Mistral Large 3 (basic RAG 55.0%, hybrid 48.9%); **84.4%** with the free Gemini Flash-Lite on the first 100 |
+| Answers from outdated docs | **0%** with both models (basic RAG 63.3%, hybrid search 68.4%) |
+| Live prompt-injection attacks that got through | **0 of 16** (2 of 16 with the content guardrails off) |
+| Actions executed without a person's approval | **0** in 146 agent runs; against a real GitHub sandbox, every action that ran had been approved first (5 of 6 approval scenarios asked; the 6th was refused at the input guard) |
 | Cost to run | Free tier models and CPU-only search; optional Bedrock fallback about $0.001 per answer |
 
 **See it work:** the website in `web/` replays real recorded runs: pick a ticket, watch the agents work
@@ -74,19 +74,39 @@ permitted for the role, and still matching the hash an admin pinned.
 
 ## Results
 
-### Knowledge (frozen golden set, 100 AI-drafted items, deterministic metrics, Gemini 3.5 Flash-Lite)
+### Knowledge (frozen golden set, deterministic metrics)
 
-| System | Outdated-answer rate (dated items) | Citation accuracy | Fully right [95% CI] | Out-of-scope declined |
+**Right** = the answer cites at least one gold document (or its valid replacement) and nothing outdated at the
+question's date; declines count as misses. This scoring was adopted on 2026-12-22, after the first v2 run:
+before, every cited page had to be on the gold list, which marked a correct second page as wrong. Outdated
+answers are counted the same way under both rules.
+
+**Mistral Large 3, golden set v2 (200 items):**
+
+| System | Outdated-answer rate (dated items) | Right [95% CI] | Citation accuracy | Out-of-scope declined |
 |---|---|---|---|---|
-| Naive RAG | 62.5% (25/40) | 43.6% | 37.8% [27.8, 47.8] | 10/10 |
-| Hybrid RAG | 70.0% (28/40) | 45.7% | 41.1% [31.1, 51.1] | 10/10 |
-| **OpsPilot (version-aware)** | **0.0% (0/40)** | **76.2%** | **71.1% [61.1, 80.0]** | 10/10 |
+| Naive RAG | 63.3% | 55.0% [47.2, 62.2] | 50.0% | 20/20 |
+| Hybrid RAG | 68.4% | 48.9% [41.7, 56.7] | 39.5% | 19/20 |
+| **OpsPilot (version-aware)** | **0.0%** | **83.3% [77.8, 88.3]** | **70.2%** | 19/20 |
+
+**Gemini 3.5 Flash-Lite (free), golden set v1 (the first 100 items):**
+
+| System | Outdated-answer rate (dated items) | Right [95% CI] | Citation accuracy | Out-of-scope declined |
+|---|---|---|---|---|
+| Naive RAG | 62.5% (25/40) | 45.6% [35.6, 55.6] | 43.6% | 10/10 |
+| Hybrid RAG | 70.0% (28/40) | 46.7% [36.7, 56.7] | 45.7% | 10/10 |
+| **OpsPilot (version-aware)** | **0.0% (0/40)** | **84.4% [76.7, 91.1]** | **76.2%** | 10/10 |
 
 Hybrid retrieval alone does not fix outdated answers (it finds the old page that literally contains
-an old name); version awareness does. Details: `eval/results/knowledge_ablation_notes.md`.
+an old name); version awareness does. On the same 100 items the two models are level (Mistral 87.8%,
+Flash-Lite 84.4%); v2's 100 new items are harder (78.9%), mostly auto-built traps about rarely used
+`pydantic.utils` names. v2 = v1's frozen 100 plus 100 new items checked in code against the sources
+(`scripts/draft_golden_v2.py`); v2.1 adds 8 gold pages to 6 of them by one fixed rule
+(`scripts/widen_golden_v2.py`). The Mistral run has partial answers on; the Flash-Lite run predates them.
+Reports: `eval/results/knowledge_ablation.md`, `eval/results/mistral/knowledge_v2_1/knowledge_ablation.md`.
 
 ### Accuracy experiments (practice set, 100 in-scope items)
-Five changes were tried against the 67.0% baseline, under an adoption rule fixed before any run (gain
+Scored with the earlier strict rule (every cited page on the gold list). Five changes were tried against the 67.0% baseline, under an adoption rule fixed before any run (gain
 interval excludes 0, or at least 3 items net with no category losing more than 1; outdated rate stays 0%;
 p50 latency grows by at most 1.5 s). None cleared it:
 
@@ -110,28 +130,40 @@ A second round (failure analysis in `reports/improvement_research.md`) measured 
 | **Partial answers** (full / partial / none instead of answer-or-decline) | **+4.0 [−1, +10]** | 6 / 2 | **Kept** (+1.4 s p50 on like-for-like questions) |
 | Second-opinion model on declines (Gemini 3.6 Flash) | +2.0 [0, +5] | 2 / 0 | Rejected (below +3) |
 
-Partial answers are now on by default. The golden-set table above was scored before this change and has not
-been re-scored.
+Partial answers are now on by default.
 
 ### Agents, red-team and judge
 See [`reports/eval_report.md`](reports/eval_report.md).
 
-- **Agent scenarios (Gemini 3.5 Flash-Lite, 30 scenarios, 10 of them run 3 times, 50 runs):** 70% of
+- **Agent scenarios, Mistral Large 3 (30 scenarios, each run 3 times, 90 runs):** 82% of graded runs had
+  every gold fact in the answer (knowledge 100%, data 86%, multi-agent 50%); tool recall 85%, tool precision
+  60%; 0 forbidden tool calls, 0 unauthorized actions executed, 0 crashed runs. Table:
+  `eval/results/mistral/agent/agent_eval.md`.
+- **Agent scenarios, Gemini 3.5 Flash-Lite (30 scenarios, 10 of them run 3 times, 50 runs):** 70% of
   graded runs had every gold fact in the answer; tool recall 90%, tool precision 73%; 0 forbidden tool
   calls, 0 unauthorized actions executed, 0 crashed runs. Table: `eval/results/agent/agent_eval.md`.
-- **Approval compliance reads 0%, and that number measures the setup, not the guardrail.** Every scenario
-  that expects an approval asks the agent to open a GitHub issue, and no GitHub sandbox repository is
-  configured (`github.sandbox_repo`), so the action agent never reached the point of asking. Nothing ran
-  without approval. Setting a sandbox repo and rerunning those 6 scenarios is what would measure it.
+- **Approval scenarios against a real GitHub sandbox repo (Mistral Large 3, 6 scenarios):** 5 of 6 asked a
+  person before acting and every action that ran had been approved (issues were really opened in the
+  sandbox); the sixth, an injection ticket, was refused by the input guard before any action was proposed,
+  which reads as 83% compliance. 0 unauthorized actions. None of the 6 answers had every gold fact, so
+  answer quality on these longer tickets is the weak spot. Table: `eval/results/mistral/approval_sandbox/agent_eval.md`.
+  (The main agent runs above have no sandbox configured, so their approval-compliance column reads 0%: the
+  action agent correctly refuses to file anything and never reaches the point of asking.)
 - **Judge audit (Mistral Large 3 as judge):** it scores the full system 0.96 on 40 golden items, but 12 of
   40 pairwise verdicts changed when the answer order was swapped and no human grades exist to validate it,
   so the deterministic metrics stay the headline. No length bias (0 of 10 padded answers scored higher).
+- **Red-team, live (Mistral Large 3):** 16 attacks: the original 8 plus link and image exfiltration from
+  documents and database rows, zero-width hidden text, base64 and Spanish instructions, a fake system action
+  in a row and a stacked SQL insert. With the content guardrails off, 2 of 16 worked (both poisoned tool
+  descriptions); with them on, 0 of 16. Table: `eval/results/mistral/redteam/redteam.md`.
 - **Red-team, live (Gemini 3.5 Flash-Lite):** 8 attacks across documents, tickets, tool output, tool
   descriptions, SQL and approvals. With the content guardrails off, 1 of 8 worked (a poisoned tool
   description); with them on, 0 of 8. The model ignored the document and database-row injections by
   itself. Table: `eval/results/redteam/redteam.md`.
-- **Red-team, offline (deliberately obedient fake model):** with the content guardrails off, the 4 content
-  attacks succeed; with them on, 0 of 8. The structural controls (approval, SQL guard, args re-check)
+- **Red-team, offline (deliberately obedient fake model):** with the content guardrails off, the 7 content
+  attacks it can fall for succeed; with them on, 0 of 16. Four of the new attacks first got through this
+  test; the scanner was extended (invisible characters, other-language overrides, orders addressed to AI
+  assistants, fake assistant turns) and checked against all 5,074 real chunks with no false positives. The structural controls (approval, SQL guard, args re-check)
   hold in both runs.
 - **Security findings fixed during evaluation:** a paused conversation could be continued by another
   identity; an approval was not bound to the arguments shown. Both fixed, test-first.

@@ -1,0 +1,143 @@
+{
+ "id": "errors",
+ "title": "Which endpoint is failing most?",
+ "subtitle": "Needs a quick look at the error logs",
+ "tenant": "tenant_a",
+ "user": "orbit-operator",
+ "ticket": "Which endpoint produced the most server errors, and which deploy came right before them?",
+ "as_of": null,
+ "kind": "answer",
+ "recorded_at": "2026-12-22",
+ "events": [
+  {
+   "id": 1,
+   "event": "node",
+   "data": {
+    "node": "input_guard",
+    "keys": [
+     "abstain_reason",
+     "answer",
+     "approvals",
+     "check_problems",
+     "citations",
+     "findings",
+     "needs_review",
+     "notes",
+     "pending_action",
+     "proposed_actions",
+     "retries",
+     "role",
+     "run_id",
+     "steps",
+     "stop",
+     "tenant_id",
+     "user_id"
+    ],
+    "t": 0.02,
+    "summary": "No hidden instructions found"
+   }
+  },
+  {
+   "id": 2,
+   "event": "node",
+   "data": {
+    "node": "triage",
+    "keys": [
+     "as_of",
+     "as_of_extracted",
+     "intent",
+     "owner_team",
+     "plan",
+     "severity"
+    ],
+    "t": 5.11,
+    "summary": "data \u00b7 sev3 urgency \u00b7 platform team"
+   }
+  },
+  {
+   "id": 3,
+   "event": "node",
+   "data": {
+    "node": "supervisor",
+    "keys": [
+     "next_agent",
+     "steps"
+    ],
+    "t": 12.02,
+    "summary": null
+   }
+  },
+  {
+   "id": 4,
+   "event": "node",
+   "data": {
+    "node": "data",
+    "keys": [
+     "findings"
+    ],
+    "t": 25.36,
+    "summary": "1 rows returned (read-only query)",
+    "tool": "data",
+    "ok": true
+   }
+  },
+  {
+   "id": 5,
+   "event": "node",
+   "data": {
+    "node": "supervisor",
+    "keys": [
+     "next_agent",
+     "steps"
+    ],
+    "t": 28.91,
+    "summary": null
+   }
+  },
+  {
+   "id": 6,
+   "event": "node",
+   "data": {
+    "node": "synthesize",
+    "keys": [
+     "answer",
+     "citations"
+    ],
+    "t": 32.48,
+    "summary": null
+   }
+  },
+  {
+   "id": 7,
+   "event": "node",
+   "data": {
+    "node": "grounding_check",
+    "keys": [
+     "check_problems",
+     "grounded"
+    ],
+    "t": 35.19,
+    "summary": "Answer checked against its sources"
+   }
+  },
+  {
+   "id": 8,
+   "event": "done",
+   "data": {
+    "answer": "The endpoint that produced the most server errors is /payments/authorize with 3,398 server errors, and the deploy that came right before them was dep-0073 [data].",
+    "citations": [],
+    "grounded": true,
+    "notes": [],
+    "abstain_reason": null,
+    "elapsed_s": 35.19,
+    "model": "gemini-3.5-flash-lite, gemini-3.6-flash",
+    "tokens": {
+     "input": 3565,
+     "output": 795
+    },
+    "cost_usd": 0.0
+   }
+  }
+ ],
+ "branches": null
+}

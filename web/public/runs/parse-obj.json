@@ -1,0 +1,164 @@
+{
+ "id": "parse-obj",
+ "title": "What replaced parse_obj?",
+ "subtitle": "Old tutorial code stopped working",
+ "tenant": "tenant_a",
+ "user": "orbit-viewer",
+ "ticket": "What replaced parse_obj in Pydantic v2?",
+ "as_of": null,
+ "kind": "answer",
+ "recorded_at": "2026-12-22",
+ "events": [
+  {
+   "id": 1,
+   "event": "node",
+   "data": {
+    "node": "input_guard",
+    "keys": [
+     "abstain_reason",
+     "answer",
+     "approvals",
+     "check_problems",
+     "citations",
+     "findings",
+     "needs_review",
+     "notes",
+     "pending_action",
+     "proposed_actions",
+     "retries",
+     "role",
+     "run_id",
+     "steps",
+     "stop",
+     "tenant_id",
+     "user_id"
+    ],
+    "t": 0.0,
+    "summary": "No hidden instructions found"
+   }
+  },
+  {
+   "id": 2,
+   "event": "node",
+   "data": {
+    "node": "triage",
+    "keys": [
+     "as_of",
+     "as_of_extracted",
+     "intent",
+     "owner_team",
+     "plan",
+     "severity"
+    ],
+    "t": 4.44,
+    "summary": "knowledge \u00b7 sev4 urgency \u00b7 platform team"
+   }
+  },
+  {
+   "id": 3,
+   "event": "node",
+   "data": {
+    "node": "supervisor",
+    "keys": [
+     "next_agent",
+     "steps"
+    ],
+    "t": 18.38,
+    "summary": null
+   }
+  },
+  {
+   "id": 4,
+   "event": "node",
+   "data": {
+    "node": "knowledge",
+    "keys": [
+     "findings"
+    ],
+    "t": 48.23,
+    "summary": "2 passages used, newest v2.x",
+    "tool": "knowledge",
+    "ok": true
+   }
+  },
+  {
+   "id": 5,
+   "event": "node",
+   "data": {
+    "node": "supervisor",
+    "keys": [
+     "next_agent",
+     "steps"
+    ],
+    "t": 49.47,
+    "summary": null
+   }
+  },
+  {
+   "id": 6,
+   "event": "node",
+   "data": {
+    "node": "synthesize",
+    "keys": [
+     "answer",
+     "citations"
+    ],
+    "t": 56.05,
+    "summary": null
+   }
+  },
+  {
+   "id": 7,
+   "event": "node",
+   "data": {
+    "node": "grounding_check",
+    "keys": [
+     "check_problems",
+     "grounded"
+    ],
+    "t": 57.39,
+    "summary": "Answer checked against its sources"
+   }
+  },
+  {
+   "id": 8,
+   "event": "done",
+   "data": {
+    "answer": "In Pydantic v2, `parse_obj()` was replaced by `model_validate()` [knowledge].",
+    "citations": [
+     {
+      "doc_id": "pyd_2.x_migration",
+      "title": "Migration",
+      "version": "2.x",
+      "section": "Migration guide > Changes to `pydantic.BaseModel`",
+      "url": "https://github.com/pydantic/pydantic/blob/v2.14.4/docs/migration.md",
+      "issue_date": "2023-06-30",
+      "status": "current",
+      "status_note": null
+     },
+     {
+      "doc_id": "pyd_2.x_migration",
+      "title": "Migration",
+      "version": "2.x",
+      "section": "Migration guide > Changes to `pydantic.BaseModel`",
+      "url": "https://github.com/pydantic/pydantic/blob/v2.14.4/docs/migration.md",
+      "issue_date": "2023-06-30",
+      "status": "current",
+      "status_note": null
+     }
+    ],
+    "grounded": true,
+    "notes": [],
+    "abstain_reason": null,
+    "elapsed_s": 57.39,
+    "model": "gemini-3.5-flash-lite, gemini-3.6-flash",
+    "tokens": {
+     "input": 2426,
+     "output": 586
+    },
+    "cost_usd": 0.0
+   }
+  }
+ ],
+ "branches": null
+}

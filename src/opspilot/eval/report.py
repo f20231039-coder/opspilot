@@ -45,11 +45,12 @@ def ablation_markdown(results: dict[str, Metrics], *, golden_sha: str, items: in
                      f"{_pct(r.abstention_recall)} | {_num(r.latency_p50, '.2f')} | {_num(r.cost_per_query, '.4f')} |")
     strict, retrieval = strict or {}, retrieval or {}
     if strict or any(retrieval.values()):
-        note = ("Fully right = in-scope items whose citations are all gold documents or valid replacements; "
-                "declines count as misses. Brackets: 95% bootstrap interval. Retrieval metrics score the ranked "
+        note = ("Right = in-scope items that cite at least one gold document (or a valid replacement) and no "
+                "document outdated at the question's date; declines count as misses. (Scoring adopted 2026-12-22; "
+                "before, every cited page had to be on the gold list.) Brackets: 95% bootstrap interval. Retrieval metrics score the ranked "
                 "evidence documents against the gold documents (and their valid replacements).")
         lines += ["", note, "",
-                  "| System | Fully right | Hit@5 | MRR | Recall@5 | nDCG@5 |", "|---|---|---|---|---|---|"]
+                  "| System | Right | Hit@5 | MRR | Recall@5 | nDCG@5 |", "|---|---|---|---|---|---|"]
         for name in names:
             s, r = strict.get(name), retrieval.get(name)
             right = f"{s[0] * 100:.1f}% [{s[1] * 100:.1f}, {s[2] * 100:.1f}]" if s else "n/a"

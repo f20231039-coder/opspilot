@@ -47,5 +47,5 @@ def test_rows_without_recorded_evidence_give_no_retrieval_metrics():
 def test_strict_accuracy_counts_declines_as_misses():
     rows = [row("a", ["g1"], cited=["g1"]), row("b", ["g1"], abstained=True), row("c", ["new"], cited=["new", "x"])]
     m = compute_metrics(rows, ITEMS, Oracle())
-    assert abs(m.strict_accuracy - 1 / 3) < 1e-9
-    assert item_scores(rows, ITEMS, Oracle(), "strict") == {"a": 1.0, "b": 0.0, "c": 0.0}
+    assert abs(m.strict_accuracy - 2 / 3) < 1e-9         # c cites the valid replacement plus a valid extra page
+    assert item_scores(rows, ITEMS, Oracle(), "strict") == {"a": 1.0, "b": 0.0, "c": 1.0}

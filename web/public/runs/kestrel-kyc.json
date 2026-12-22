@@ -1,0 +1,201 @@
+{
+ "id": "kestrel-kyc",
+ "title": "KYC reviews overdue?",
+ "subtitle": "Kestrel Pay, a second company with its own data",
+ "tenant": "tenant_b",
+ "user": "kestrel-operator",
+ "ticket": "How many merchants are overdue for KYC review, and how often must high-risk customers be re-reviewed under the KYC directions?",
+ "as_of": null,
+ "kind": "answer",
+ "recorded_at": "2026-12-22",
+ "events": [
+  {
+   "id": 1,
+   "event": "node",
+   "data": {
+    "node": "input_guard",
+    "keys": [
+     "abstain_reason",
+     "answer",
+     "approvals",
+     "check_problems",
+     "citations",
+     "findings",
+     "needs_review",
+     "notes",
+     "pending_action",
+     "proposed_actions",
+     "retries",
+     "role",
+     "run_id",
+     "steps",
+     "stop",
+     "tenant_id",
+     "user_id"
+    ],
+    "t": 0.02,
+    "summary": "No hidden instructions found"
+   }
+  },
+  {
+   "id": 2,
+   "event": "node",
+   "data": {
+    "node": "triage",
+    "keys": [
+     "as_of",
+     "as_of_extracted",
+     "intent",
+     "owner_team",
+     "plan",
+     "severity"
+    ],
+    "t": 2.61,
+    "summary": "multi \u00b7 sev4 urgency \u00b7 compliance team"
+   }
+  },
+  {
+   "id": 3,
+   "event": "node",
+   "data": {
+    "node": "supervisor",
+    "keys": [
+     "next_agent",
+     "steps",
+     "visits"
+    ],
+    "t": 14.09,
+    "summary": null
+   }
+  },
+  {
+   "id": 4,
+   "event": "node",
+   "data": {
+    "node": "data",
+    "keys": [
+     "findings"
+    ],
+    "t": 15.31,
+    "summary": "1 rows returned (read-only query)",
+    "tool": "data",
+    "ok": true
+   }
+  },
+  {
+   "id": 5,
+   "event": "node",
+   "data": {
+    "node": "supervisor",
+    "keys": [
+     "next_agent",
+     "steps",
+     "visits"
+    ],
+    "t": 20.86,
+    "summary": null
+   }
+  },
+  {
+   "id": 6,
+   "event": "node",
+   "data": {
+    "node": "knowledge",
+    "keys": [
+     "findings"
+    ],
+    "t": 58.89,
+    "summary": null,
+    "tool": "knowledge",
+    "ok": true
+   }
+  },
+  {
+   "id": 7,
+   "event": "node",
+   "data": {
+    "node": "supervisor",
+    "keys": [
+     "next_agent",
+     "steps",
+     "visits"
+    ],
+    "t": 64.31,
+    "summary": null
+   }
+  },
+  {
+   "id": 8,
+   "event": "node",
+   "data": {
+    "node": "knowledge",
+    "keys": [
+     "findings"
+    ],
+    "t": 100.69,
+    "summary": null,
+    "tool": "knowledge",
+    "ok": true
+   }
+  },
+  {
+   "id": 9,
+   "event": "node",
+   "data": {
+    "node": "supervisor",
+    "keys": [
+     "next_agent",
+     "steps",
+     "visits"
+    ],
+    "t": 107.34,
+    "summary": null
+   }
+  },
+  {
+   "id": 10,
+   "event": "node",
+   "data": {
+    "node": "synthesize",
+    "keys": [
+     "answer",
+     "citations"
+    ],
+    "t": 110.73,
+    "summary": null
+   }
+  },
+  {
+   "id": 11,
+   "event": "node",
+   "data": {
+    "node": "grounding_check",
+    "keys": [
+     "check_problems",
+     "grounded"
+    ],
+    "t": 111.95,
+    "summary": "Answer checked against its sources"
+   }
+  },
+  {
+   "id": 12,
+   "event": "done",
+   "data": {
+    "answer": "101 merchants are overdue for KYC review. The required re-review frequency for high-risk customers under the KYC directions could not be determined from the available information.",
+    "citations": [],
+    "grounded": true,
+    "notes": [],
+    "abstain_reason": null,
+    "elapsed_s": 111.95,
+    "model": "gemini-3.5-flash-lite, mistral.mistral-large-3-675b-instruct",
+    "tokens": {
+     "input": 6209,
+     "output": 554
+    },
+    "cost_usd": 0.000966
+   }
+  }
+ ],
+ "branches": null
+}

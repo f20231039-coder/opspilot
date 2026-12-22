@@ -10,16 +10,23 @@ import argparse
 from pathlib import Path
 
 SECTIONS = [
-    ("Knowledge ablation (frozen golden set)", ["knowledge_ablation.md", "knowledge_ablation_notes.md"]),
-    ("Accuracy experiments (practice set)", ["phase_q.md"]),
-    ("Agent trajectories (scenarios)", ["agent/agent_eval.md"]),
-    ("Red-team (before / after guardrails)", ["redteam/redteam.md"]),
+    ("Knowledge ablation, Mistral Large 3 (golden set v2.1, 200 items)", ["mistral/knowledge_v2_1/knowledge_ablation.md"]),
+    ("Knowledge ablation, Gemini 3.5 Flash-Lite (golden set v1, 100 items)",
+     ["knowledge_ablation.md", "knowledge_ablation_notes.md"]),
+    ("Accuracy experiments (practice set, scored with the earlier strict rule)", ["phase_q.md"]),
+    ("Agent trajectories, Mistral Large 3 (30 scenarios x 3)", ["mistral/agent/agent_eval.md"]),
+    ("Agent trajectories, Gemini 3.5 Flash-Lite (scenarios)", ["agent/agent_eval.md"]),
+    ("Approval scenarios against a real GitHub sandbox repo, Mistral Large 3", ["mistral/approval_sandbox/agent_eval.md"]),
+    ("Red-team, Mistral Large 3 (16 attacks, before / after guardrails)", ["mistral/redteam/redteam.md"]),
+    ("Red-team, Gemini 3.5 Flash-Lite (8 attacks, before / after guardrails)", ["redteam/redteam.md"]),
     ("Judge audit", ["judge_audit.md"]),
 ]
 PREAMBLE = """# OpsPilot evaluation report
 
 Evaluation data (golden set, practice set, scenarios, attacks) is AI-drafted from official sources and
-frozen by sha256 before any run; nothing was tuned on the golden set. Company tables named
+frozen by sha256 before any run; nothing was tuned on the golden set. The knowledge scoring rule ("right":
+cites a gold document and nothing outdated) was adopted on 2026-12-22 after the first v2 run and re-applied to
+every saved answer of both models; the earlier rule required every cited page to be on the gold list. Company tables named
 `synthetic_*` are synthetic. Every number below comes from a run whose rows are in `eval/results/`.
 """
 

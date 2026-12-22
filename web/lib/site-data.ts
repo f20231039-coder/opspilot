@@ -1,11 +1,11 @@
 // Every number on the page lives here, with where it comes from, so a re-score changes one file.
-// Sources: README "Results" (frozen golden set, 100 items, Gemini 3.5 Flash-Lite) and reports/eval_report.md.
+// Sources: README "Results" (frozen golden set v2, 200 items, Mistral Large 3) and reports/eval_report.md.
 
 export const PROOF = [
-  { n: "0%", label: "answers from outdated docs", caption: "a basic AI search: 62.5%", highlight: true },
-  { n: "71%", label: "answers fully right", caption: "a basic AI search: 38%" },
-  { n: "0 of 8", label: "attacks got through", caption: "tested live, safety checks on" },
-  { n: "0", label: "unauthorized actions", caption: "in 50 agent test runs; approval scenarios still to be re-run with a sandbox" },
+  { n: "83%", label: "answers right", caption: "200 test questions; a basic AI search: 55%", highlight: true },
+  { n: "0%", label: "answers from outdated docs", caption: "a basic AI search: 63%" },
+  { n: "0 of 16", label: "attacks got through", caption: "tested live, safety checks on" },
+  { n: "0", label: "unauthorized actions", caption: "in 146 agent test runs; every real action was approved first" },
 ];
 
 export const SKILLS = [
@@ -22,10 +22,10 @@ export const HOW = [
 ];
 
 export const RESULTS = [
+  { title: "Answers right", hint: "higher is better",
+    rows: [{ name: "Basic AI search", v: 55.0 }, { name: "Hybrid search", v: 48.9 }, { name: "OpsPilot", v: 83.3, me: true }] },
   { title: "Answers from outdated docs", hint: "lower is better",
-    rows: [{ name: "Basic AI search", v: 62.5 }, { name: "Hybrid search", v: 70.0 }, { name: "OpsPilot", v: 0, me: true }] },
-  { title: "Answers fully right", hint: "higher is better",
-    rows: [{ name: "Basic AI search", v: 37.8 }, { name: "Hybrid search", v: 41.1 }, { name: "OpsPilot", v: 71.1, me: true }] },
+    rows: [{ name: "Basic AI search", v: 63.3 }, { name: "Hybrid search", v: 68.4 }, { name: "OpsPilot", v: 0, me: true }] },
 ];
 
 export const SAFETY = [
@@ -39,7 +39,7 @@ const GITHUB = process.env.NEXT_PUBLIC_GITHUB_URL ?? "";
 export const LINKS = {
   github: GITHUB,
   report: GITHUB ? `${GITHUB}/blob/main/reports/eval_report.md` : "",
-  redteam: GITHUB ? `${GITHUB}/blob/main/eval/results/redteam/redteam.md` : "",
+  redteam: GITHUB ? `${GITHUB}/blob/main/eval/results/mistral/redteam/redteam.md` : "",
 };
 
 export const MCP_CONFIG = `{

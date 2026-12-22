@@ -53,3 +53,12 @@ def test_version_label_as_of_is_resolved_through_the_oracle():
     items = [gi("v1", "as_of", gold=("old",), as_of="v1.0")]
     m = compute_metrics([row("v1", ["old"])], items, Oracle())
     assert m.outdated_answer_rate == 0.0 and m.citation_accuracy == 1.0
+
+
+def test_an_answer_is_right_when_it_cites_a_gold_page_and_nothing_outdated():
+    from opspilot.eval.metrics import fully_right
+    item = gi("t9", "trap")                                  # gold: 'new'; 'old' is outdated on 2026-01-01
+    assert fully_right(row("t9", ["new", "other_page"]), item, Oracle())   # an extra, still-valid page is fine
+    assert not fully_right(row("t9", ["new", "old"]), item, Oracle())      # an outdated page is not
+    assert not fully_right(row("t9", ["other_page"]), item, Oracle())      # no gold page cited
+    assert not fully_right(row("t9", ["new"], abstained=True), item, Oracle())

@@ -25,3 +25,4 @@ eval/results/q6_after/
 
 # assembled Hugging Face Space (scripts/deploy_space.py --dry-run)
 space-build/
+eval/results/**/work/

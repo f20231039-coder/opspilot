@@ -1,0 +1,184 @@
+{
+ "id": "v110",
+ "title": "How did configs work in v1.10?",
+ "subtitle": "Old service still runs Pydantic 1.10",
+ "tenant": "tenant_a",
+ "user": "orbit-operator",
+ "ticket": "Our billing service still runs Pydantic 1.10. How did you configure a model's behaviour with an inner class there?",
+ "as_of": "1.10",
+ "kind": "answer",
+ "recorded_at": "2026-12-22",
+ "events": [
+  {
+   "id": 1,
+   "event": "node",
+   "data": {
+    "node": "input_guard",
+    "keys": [
+     "abstain_reason",
+     "answer",
+     "approvals",
+     "check_problems",
+     "citations",
+     "findings",
+     "needs_review",
+     "notes",
+     "pending_action",
+     "proposed_actions",
+     "retries",
+     "role",
+     "run_id",
+     "steps",
+     "stop",
+     "tenant_id",
+     "user_id"
+    ],
+    "t": 0.0,
+    "summary": "No hidden instructions found"
+   }
+  },
+  {
+   "id": 2,
+   "event": "node",
+   "data": {
+    "node": "triage",
+    "keys": [
+     "as_of",
+     "as_of_extracted",
+     "intent",
+     "owner_team",
+     "plan",
+     "severity"
+    ],
+    "t": 6.36,
+    "summary": "knowledge \u00b7 sev4 urgency \u00b7 platform team"
+   }
+  },
+  {
+   "id": 3,
+   "event": "node",
+   "data": {
+    "node": "supervisor",
+    "keys": [
+     "next_agent",
+     "steps"
+    ],
+    "t": 10.25,
+    "summary": null
+   }
+  },
+  {
+   "id": 4,
+   "event": "node",
+   "data": {
+    "node": "knowledge",
+    "keys": [
+     "findings"
+    ],
+    "t": 65.95,
+    "summary": "4 passages used, newest v1.10",
+    "tool": "knowledge",
+    "ok": true
+   }
+  },
+  {
+   "id": 5,
+   "event": "node",
+   "data": {
+    "node": "supervisor",
+    "keys": [
+     "next_agent",
+     "steps"
+    ],
+    "t": 69.0,
+    "summary": null
+   }
+  },
+  {
+   "id": 6,
+   "event": "node",
+   "data": {
+    "node": "synthesize",
+    "keys": [
+     "answer",
+     "citations"
+    ],
+    "t": 91.64,
+    "summary": null
+   }
+  },
+  {
+   "id": 7,
+   "event": "node",
+   "data": {
+    "node": "grounding_check",
+    "keys": [
+     "check_problems",
+     "grounded"
+    ],
+    "t": 95.28,
+    "summary": "Answer checked against its sources"
+   }
+  },
+  {
+   "id": 8,
+   "event": "done",
+   "data": {
+    "answer": "In Pydantic 1.10, a model's behavior is configured by defining an inner class named `Config` directly within the model or within a custom `BaseModel` subclass, as configuration settings are inherited [knowledge]. Inside `class Config`, configuration properties (such as `arbitrary_types_allowed = True`) are set as class attributes [knowledge].",
+    "citations": [
+     {
+      "doc_id": "pyd_1.10_usage_model_config",
+      "title": "Model config",
+      "version": "1.10",
+      "section": null,
+      "url": "https://github.com/pydantic/pydantic/blob/v1.10.27/docs/usage/model_config.md",
+      "issue_date": "2022-08-30",
+      "status": "superseded",
+      "status_note": "superseded in v2.0 (2023-06-30)"
+     },
+     {
+      "doc_id": "pyd_1.10_usage_model_config",
+      "title": "Model config",
+      "version": "1.10",
+      "section": "Change behaviour globally",
+      "url": "https://github.com/pydantic/pydantic/blob/v1.10.27/docs/usage/model_config.md",
+      "issue_date": "2022-08-30",
+      "status": "superseded",
+      "status_note": "superseded in v2.0 (2023-06-30)"
+     },
+     {
+      "doc_id": "pyd_1.10_visual_studio_code",
+      "title": "Visual studio code",
+      "version": "1.10",
+      "section": "Tips and tricks > Config in class arguments",
+      "url": "https://github.com/pydantic/pydantic/blob/v1.10.27/docs/visual_studio_code.md",
+      "issue_date": "2022-08-30",
+      "status": "superseded",
+      "status_note": "superseded in v2.0 (2023-06-30)"
+     },
+     {
+      "doc_id": "pyd_1.10_usage_model_config",
+      "title": "Model config",
+      "version": "1.10",
+      "section": "Change behaviour globally",
+      "url": "https://github.com/pydantic/pydantic/blob/v1.10.27/docs/usage/model_config.md",
+      "issue_date": "2022-08-30",
+      "status": "superseded",
+      "status_note": "superseded in v2.0 (2023-06-30)"
+     }
+    ],
+    "grounded": true,
+    "notes": [],
+    "abstain_reason": null,
+    "elapsed_s": 95.28,
+    "model": "gemini-3.5-flash-lite, gemini-3.6-flash",
+    "tokens": {
+     "input": 3635,
+     "output": 694
+    },
+    "cost_usd": 0.0
+   }
+  }
+ ],
+ "branches": null
+}

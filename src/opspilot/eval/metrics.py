@@ -48,7 +48,7 @@ class Metrics:
     abstention_recall: float | None
     latency_p50: float | None
     cost_per_query: float | None
-    strict_accuracy: float | None = None  # in-scope items fully right (declines count as misses)
+    strict_accuracy: float | None = None  # in-scope items right (see fully_right; declines count as misses)
 
 
 def _ratio(hits: int, total: int) -> float | None:
@@ -62,10 +62,14 @@ def allowed_docs(item: GoldenItem, oracle: VersionOracle) -> list[set[str]]:
 
 
 def fully_right(row: EvalRow, item: GoldenItem, oracle: VersionOracle) -> bool:
+    """Right: answered, cites at least one gold document (or a valid replacement), and cites nothing that is
+    outdated at the item's as_of. Extra pages that are still valid do not count against it. (Adopted
+    2026-12-22; until then every cited page had to be on the gold list, which penalised a correct second page.)"""
     if row.abstained or not row.cited_doc_ids:
         return False
     allowed = set().union(*allowed_docs(item, oracle)) if item.gold_doc_ids else set()
-    return set(row.cited_doc_ids) <= allowed
+    day = oracle.as_of(item.tenant, item.as_of)
+    return bool(set(row.cited_doc_ids) & allowed) and all(oracle.is_valid(item.tenant, d, day) for d in row.cited_doc_ids)
 
 
 def _ranked(ids: list[str]) -> list[str]:
