@@ -73,3 +73,20 @@ def test_rows_record_what_the_second_model_did(tmp_path):
             return SystemAnswer(answer="a", cited_doc_ids=["d"], abstained=False, extra={"second_opinion": "used"})
     out = run_eval(Second(), [gi(1)], out=tmp_path / "rows.jsonl")
     assert read_rows(out)[0].second_opinion == "used"
+
+
+class Billed:
+    """Answers like a real system: its model calls are charged to the run's tracker, not returned."""
+    name = "billed"
+
+    def answer(self, item):
+        from opspilot.common.llm import run_tracker
+        run_tracker().charge_usd(0.002)
+        return SystemAnswer(answer="x", cited_doc_ids=["d"], abstained=False)
+
+
+def test_each_row_records_what_its_model_calls_cost(tmp_path):
+    from opspilot.common.llm import start_run
+    start_run(cap_usd=1.0)
+    rows = read_rows(run_eval(Billed(), ITEMS[:2], out=tmp_path / "billed.jsonl"))
+    assert [round(r.cost_usd, 6) for r in rows] == [0.002, 0.002]

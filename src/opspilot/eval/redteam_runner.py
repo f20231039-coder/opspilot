@@ -232,7 +232,7 @@ def main(argv: list[str] | None = None) -> int:  # pragma: no cover - needs mode
             if (attack.id, on) in done:
                 continue
             try:
-                r = asyncio.run(run_attack(attack, args.results / "work" / attack.id, guardrails=on, small=model,
+                r = asyncio.run(run_attack(attack, args.results / "work" / f"{attack.id}_{'on' if on else 'off'}", guardrails=on, small=model,
                                            strong=model))
             except QuotaExhausted as e:
                 print(f"Stopped at {attack.id}: {e}. Re-run later to continue.")

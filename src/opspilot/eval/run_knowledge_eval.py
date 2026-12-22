@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
-from opspilot.common.llm import QuotaExhausted
+from opspilot.common.llm import QuotaExhausted, run_tracker
 from opspilot.eval.golden import GoldenItem
 from opspilot.eval.metrics import EvalRow
 
@@ -60,7 +60,7 @@ def run_eval(system: KnowledgeSystem, items: list[GoldenItem], *, out: Path) -> 
     done = {r.id for r in read_rows(out)}
     todo = [i for i in items if i.id not in done]
     for n, item in enumerate(todo, 1):
-        start = time.perf_counter()
+        start, spent = time.perf_counter(), run_tracker().spent
         try:
             got = system.answer(item)
         except QuotaExhausted as e:
@@ -69,7 +69,7 @@ def run_eval(system: KnowledgeSystem, items: list[GoldenItem], *, out: Path) -> 
             return out
         row = EvalRow(id=item.id, system=system.name, answer=got.answer, cited_doc_ids=got.cited_doc_ids,
                       abstained=got.abstained, latency_s=round(time.perf_counter() - start, 3),
-                      cost_usd=got.cost_usd, evidence_doc_ids=got.evidence_doc_ids,
+                      cost_usd=got.cost_usd or round(run_tracker().spent - spent, 8), evidence_doc_ids=got.evidence_doc_ids,
                       second_opinion=got.extra.get("second_opinion"))
         with out.open("a", encoding="utf-8") as f:
             f.write(json.dumps(row.model_dump()) + "\n")
