@@ -18,9 +18,7 @@ export function Hero() {
   return (
     <div className="pt-8 pb-6 sm:pt-12">
       <h1 className="max-w-[900px] font-heading text-[36px] leading-[1.08] font-extrabold tracking-[-0.03em] sm:text-[52px]">
-        AI agents that solve ops tickets, and{" "}
-        <em className="bg-[linear-gradient(transparent_58%,var(--sand)_58%,var(--sand)_92%,transparent_92%)] not-italic">wait for your OK</em>{" "}
-        before acting
+        AI agents that solve ops tickets, and wait for your OK before acting
       </h1>
       <p className="mt-4 max-w-[640px] text-[17px] text-page-muted">
         They check the ticket is safe, read the right version of the docs, look up company data, and propose a fix.
@@ -35,8 +33,7 @@ export function Proof() {
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {PROOF.map((p) => (
         <div key={p.label} className="rounded-xl border border-page-line bg-white p-4">
-          <div className={`inline-block font-heading text-[30px] font-extrabold ${
-            p.highlight ? "bg-[linear-gradient(transparent_62%,var(--sand)_62%)]" : ""}`}>{p.n}</div>
+          <div className="font-heading text-[30px] font-extrabold">{p.n}</div>
           <div className="text-[14px] font-semibold">{p.label}</div>
           <div className="text-[13px] text-page-muted">{p.caption}</div>
         </div>
@@ -82,7 +79,7 @@ export function HowItWorks() {
 export function Results() {
   return (
     <Section id="results" title="Results"
-      lead="Measured on a frozen set of 100 questions. Ideas that didn't help were tested and rejected; the report shows them too.">
+      lead="Measured on a frozen set of 200 questions. Ideas that didn't help were tested and rejected; the report shows them too.">
       <div className="grid gap-3 lg:grid-cols-2">
         {RESULTS.map((r) => (
           <figure key={r.title} className="rounded-xl border border-page-line bg-white p-4">
@@ -107,7 +104,7 @@ export function Results() {
 
 export function Safety() {
   return (
-    <Section id="safety" title="Safety" lead="Eight live attacks were tried, from hidden instructions in a document to a request to delete data. None got through.">
+    <Section id="safety" title="Safety" lead="Sixteen live attacks were tried, from hidden instructions in a document to a request to delete data. None got through.">
       <ul className="grid gap-3 sm:grid-cols-2">
         {SAFETY.map((s) => <li key={s} className="rounded-xl border border-page-line bg-white p-4 text-[14px]">{s}</li>)}
       </ul>

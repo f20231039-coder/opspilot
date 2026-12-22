@@ -2,7 +2,7 @@
 // Sources: README "Results" (frozen golden set v2, 200 items, Mistral Large 3) and reports/eval_report.md.
 
 export const PROOF = [
-  { n: "83%", label: "answers right", caption: "200 test questions; a basic AI search: 55%", highlight: true },
+  { n: "83%", label: "answers right", caption: "200 test questions; a basic AI search: 55%" },
   { n: "0%", label: "answers from outdated docs", caption: "a basic AI search: 63%" },
   { n: "0 of 16", label: "attacks got through", caption: "tested live, safety checks on" },
   { n: "0", label: "unauthorized actions", caption: "in 146 agent test runs; every real action was approved first" },

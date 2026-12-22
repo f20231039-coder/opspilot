@@ -26,9 +26,9 @@ export function LiveControls({ live, onLive, settings, onChange, onRun, busy }: 
       </label>
       {live ? (
         <div className="mt-3 grid gap-3 md:grid-cols-[220px_140px_minmax(0,1fr)_auto] md:items-end">
-          <label className="grid gap-1">User
+          <label className="grid min-w-0 gap-1">User
             <select value={settings.userId} onChange={(e) => onChange({ ...settings, userId: e.target.value })}
-              className="rounded-lg border border-page-line bg-white px-2 py-1.5">
+              className="w-full min-w-0 rounded-lg border border-page-line bg-white px-2 py-1.5">
               {TENANTS.map((t) => (
                 <optgroup key={t.id} label={t.name}>
                   {t.users.map((u) => <option key={u.id} value={u.id}>{u.id} ({u.role})</option>)}
@@ -36,14 +36,14 @@ export function LiveControls({ live, onLive, settings, onChange, onRun, busy }: 
               ))}
             </select>
           </label>
-          <label className="grid gap-1">As of (optional)
+          <label className="grid min-w-0 gap-1">As of (optional)
             <input value={settings.asOf} placeholder="e.g. 1.10" onChange={(e) => onChange({ ...settings, asOf: e.target.value })}
-              className="rounded-lg border border-page-line px-2 py-1.5" />
+              className="w-full min-w-0 rounded-lg border border-page-line px-2 py-1.5" />
           </label>
-          <label className="grid gap-1">Your ticket
+          <label className="grid min-w-0 gap-1">Your ticket
             <input value={settings.ticket} placeholder="Or click a ticket in the inbox"
               onChange={(e) => onChange({ ...settings, ticket: e.target.value })}
-              className="rounded-lg border border-page-line px-2 py-1.5" />
+              className="w-full min-w-0 rounded-lg border border-page-line px-2 py-1.5" />
           </label>
           <button type="button" onClick={onRun} disabled={busy || !canRun || !settings.ticket.trim()}
             className="rounded-lg bg-ink px-4 py-2 font-semibold text-cream disabled:opacity-50">Run</button>
