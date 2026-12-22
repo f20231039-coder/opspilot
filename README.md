@@ -15,7 +15,7 @@
 | Actions executed without a person's approval | **0** in 146 agent runs; against a real GitHub sandbox, every action that ran had been approved first (5 of 6 approval scenarios asked; the 6th was refused at the input guard) |
 | Cost to run | Free tier models and CPU-only search; optional Bedrock fallback about $0.001 per answer |
 
-**See it work:** the website in `web/` replays real recorded runs: pick a ticket, watch the agents work
+**See it work: [opspilot-three-zeta.vercel.app](https://opspilot-three-zeta.vercel.app).** The website in `web/` replays real recorded runs: pick a ticket, watch the agents work
 step by step, then approve or reject the action they propose. With the API running locally it switches to
 live runs (see [Run it](#run-it)).
 
