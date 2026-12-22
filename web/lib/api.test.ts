@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { health } from "./api";
+import { health, startRun } from "./api";
 
 describe("health", () => {
   afterEach(() => {
@@ -21,5 +21,16 @@ describe("health", () => {
     vi.stubGlobal("fetch", fetchSpy);
     expect(await health()).toBe(true);
     expect(fetchSpy).toHaveBeenCalledOnce();
+  });
+});
+
+describe("API errors", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("show the API's own message, not raw JSON", async () => {
+    const detail = "The live demo has used its 30 runs for today. Try again tomorrow, or watch the recorded runs.";
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ detail }), { status: 429, statusText: "Too Many Requests" })));
+    await expect(startRun("orbit-operator", "hi", null)).rejects.toThrow(new Error(detail));
   });
 });

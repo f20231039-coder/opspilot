@@ -81,6 +81,13 @@ class ApprovalSettings(BaseModel):
     allow_self_approval: bool = False  # demo policy: whoever triggered a run cannot approve its writes
 
 
+class HostedSettings(BaseModel):
+    """A public deployment (e.g. a free Hugging Face Space): live runs are capped so strangers cannot use up quota."""
+    enabled: bool = False
+    daily_runs: int = Field(30, ge=1)  # across every visitor, per UTC day
+    per_client_per_hour: int = Field(3, ge=1)
+
+
 class AgentSettings(BaseModel):
     max_steps: int = 8  # supervisor decisions per run; then synthesize
     sql_retries: int = 2  # data agent: rewrites of rejected SQL (strong model)
@@ -107,6 +114,7 @@ class Settings(BaseSettings):
     approvals: ApprovalSettings = ApprovalSettings()
     connectors: ConnectorSettings = ConnectorSettings()
     github: GithubSettings = GithubSettings()
+    hosted: HostedSettings = HostedSettings()
 
     @property
     def qdrant_dir(self) -> Path:

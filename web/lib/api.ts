@@ -43,6 +43,16 @@ export type Decision =
   | { decision: "edit"; edited_args: Record<string, unknown> }
   | { decision: "reject" };
 
+/** The API's own explanation (FastAPI's {"detail": "..."}), when it gives one in words. */
+function detailOf(body: string): string | null {
+  try {
+    const detail = (JSON.parse(body) as { detail?: unknown }).detail;
+    return typeof detail === "string" ? detail : null;
+  } catch {
+    return null;
+  }
+}
+
 async function call(path: string, user: string, init: RequestInit = {}): Promise<Response> {
   const res = await fetch(`/api${path}`, {
     ...init,
@@ -50,7 +60,7 @@ async function call(path: string, user: string, init: RequestInit = {}): Promise
   });
   if (!res.ok) {
     const body = await res.text();
-    throw new Error(`${res.status} ${res.statusText}${body ? `: ${body.slice(0, 200)}` : ""}`);
+    throw new Error(detailOf(body) ?? `${res.status} ${res.statusText}${body ? `: ${body.slice(0, 200)}` : ""}`);
   }
   return res;
 }

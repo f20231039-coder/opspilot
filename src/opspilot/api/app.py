@@ -11,6 +11,7 @@ from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import FastAPI
 
+from opspilot.api.limits import RunLimiter
 from opspilot.api.routes import approvals, documents, runs
 from opspilot.api.runs import RunManager
 from opspilot.common.contracts import Document
@@ -19,7 +20,8 @@ from opspilot.tenancy.context import TenantConfig, load_tenants
 
 def create_app(*, manager: RunManager | None = None, tenants: dict[str, TenantConfig] | None = None,
                documents_for: Callable[[str], dict[str, Document]] | None = None,
-               check_as_of: Callable[[str, str], None] | None = None) -> FastAPI:
+               check_as_of: Callable[[str, str], None] | None = None,
+               limiter: RunLimiter | None = None) -> FastAPI:
     tenants = tenants or load_tenants()
     stack = AsyncExitStack()
 
@@ -35,6 +37,7 @@ def create_app(*, manager: RunManager | None = None, tenants: dict[str, TenantCo
     app.state.manager = manager or RunManager(_lazy_runtimes(stack))
     app.state.documents_for = documents_for or _stored_documents()
     app.state.check_as_of = check_as_of or _stored_as_of_check()
+    app.state.limiter = limiter if limiter is not None or manager is not None else _hosted_limiter()
     for module in (runs, approvals, documents):
         app.include_router(module.router)
 
@@ -42,6 +45,14 @@ def create_app(*, manager: RunManager | None = None, tenants: dict[str, TenantCo
     async def health() -> dict:  # no user needed: the website only checks that the API answers
         return {"ok": True}
     return app
+
+
+def _hosted_limiter() -> RunLimiter | None:
+    """Caps on starting runs when the app is a public deployment (OPSPILOT_HOSTED__ENABLED=true); else none."""
+    from opspilot.common.config import get_settings
+
+    hosted = get_settings().hosted
+    return RunLimiter(hosted.daily_runs, hosted.per_client_per_hour) if hosted.enabled else None
 
 
 def _lazy_runtimes(stack: AsyncExitStack):  # pragma: no cover - opens the real index, models and connectors

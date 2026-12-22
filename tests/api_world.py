@@ -35,7 +35,7 @@ DOCS = {"tenant_a": {"pyd_2.x_index": make_doc(doc_id="pyd_2.x_index", tenant="t
 
 
 @asynccontextmanager
-async def api(tmp_path):
+async def api(tmp_path, limiter=None):
     async with AsyncExitStack() as stack:
         runtimes = {}
         for tenant in ("tenant_a", "tenant_b"):
@@ -47,7 +47,7 @@ async def api(tmp_path):
             return runtimes[tenant]
 
         manager = RunManager(runtime_for)
-        app = create_app(manager=manager, tenants=tenants, documents_for=lambda t: DOCS.get(t, {}))
+        app = create_app(manager=manager, tenants=tenants, documents_for=lambda t: DOCS.get(t, {}), limiter=limiter)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://api") as client:
             yield client, manager, runtimes
         await manager.aclose()
