@@ -27,7 +27,8 @@ def assemble(out: Path, data_dir: Path, repo_url: str) -> None:
     for name in ("src", "configs"):
         shutil.copytree(ROOT / name, out / name, ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copy2(ROOT / "deploy/huggingface/Dockerfile", out / "Dockerfile")
-    card = (ROOT / "deploy/huggingface/README.md").read_text(encoding="utf-8").replace("REPO_URL", repo_url)
+    card = (ROOT / "deploy/huggingface/README.md").read_text(encoding="utf-8")
+    card = card.replace("REPO_URL", repo_url) if repo_url else card.replace("[OpsPilot](REPO_URL)", "OpsPilot")
     (out / "README.md").write_text(card, encoding="utf-8")
     (out / ".gitattributes").write_text("*.sqlite filter=lfs diff=lfs merge=lfs -text\n"
                                         "*.parquet filter=lfs diff=lfs merge=lfs -text\n", encoding="utf-8")
@@ -45,7 +46,7 @@ def assemble(out: Path, data_dir: Path, repo_url: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--space", required=True, help="<user>/<space>")
-    parser.add_argument("--repo-url", default="https://github.com/")
+    parser.add_argument("--repo-url", default="", help="the GitHub repository, linked from the Space page")
     parser.add_argument("--data-dir", type=Path, default=ROOT / "data")
     parser.add_argument("--dry-run", action="store_true", help="assemble into ./space-build and stop")
     args = parser.parse_args()
