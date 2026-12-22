@@ -43,8 +43,8 @@ jobs:
           node-version-file: web/.nvmrc
       - name: Install (pnpm via corepack)
         run: corepack enable && pnpm install --frozen-lockfile
-      - name: Typecheck and lint
-        run: pnpm exec tsc --noEmit && pnpm lint
+      - name: Typecheck, lint and unit tests
+        run: pnpm typecheck && pnpm lint && pnpm test
       - name: Build
         run: pnpm build
       - name: Smoke (API mocked in the browser)
