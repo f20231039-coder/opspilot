@@ -105,6 +105,7 @@ export async function followRun(user: string, runId: string, after: number, onEv
 
 /** True when the local API answers within `timeoutMs`; the hosted site has no API, so this is false there. */
 export async function health(timeoutMs = 1500): Promise<boolean> {
+  if (process.env.NEXT_PUBLIC_LIVE_API === "off") return false; // hosted build: replay only
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), timeoutMs);
   try {
