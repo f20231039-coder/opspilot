@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return apiUrl ? [{ source: "/api/:path*", destination: `${apiUrl}/:path*` }] : [];
   },
+  // A live run can be silent for over 30 s while a model thinks; the default proxy timeout would cut its event stream.
+  experimental: { proxyTimeout: 300_000 },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

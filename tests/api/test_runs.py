@@ -80,3 +80,12 @@ def test_documents_are_tenant_scoped(tmp_path):
             return own.status_code, own.json(), other.status_code
     status, doc, other = asyncio.run(go())
     assert status == 200 and doc["doc_id"] == "pyd_2.x_index" and other == 404
+
+
+def test_event_stream_forbids_proxies_to_compress_it(tmp_path):
+    """The website's proxy gzips responses, which holds every step back until the run ends, unless told no-transform."""
+    async def go():
+        async with api(tmp_path) as (client, _, _):
+            run_id = (await client.post("/runs", json={"ticket": TICKET}, headers=as_user("orbit-operator"))).json()["run_id"]
+            return (await client.get(f"/runs/{run_id}/events", headers=as_user("orbit-operator"))).headers["cache-control"]
+    assert "no-transform" in asyncio.run(go())

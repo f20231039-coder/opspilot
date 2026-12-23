@@ -43,4 +43,4 @@ def visible_run(request: Request, ctx: TenantContext, run_id: str):
 async def run_events(run_id: str, request: Request, ctx: Caller, after: int = 0):
     rec = visible_run(request, ctx, run_id)
     return StreamingResponse(follow(rec, after), media_type="text/event-stream",
-                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+                             headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"})
