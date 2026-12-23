@@ -5,6 +5,11 @@
 > run only after a person approves the exact arguments. Every claim below is measured, and the numbers
 > come from runs in `eval/results/`.
 
+[![Watch the 2-minute demo: agents solve a ticket and wait for approval](docs/demo-preview.jpg)](https://opspilot-three-zeta.vercel.app/opspilot-demo.mp4)
+
+**[Watch the 2-minute demo](https://opspilot-three-zeta.vercel.app/opspilot-demo.mp4)**: a real ticket solved live, the approval step, a blocked attack, the MCP
+servers and the test results. Waiting time is shortened. No sound.
+
 ## At a glance
 
 | What | Measured result |
